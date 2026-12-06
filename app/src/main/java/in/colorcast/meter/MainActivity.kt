@@ -31,6 +31,20 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var lastBack = 0L
+    @Volatile private var ttsReady = false
+    @Volatile private var vName = ""
+    @Volatile private var vRate = 1f
+    @Volatile private var vPitch = 1f
+
+    /** निवडलेला voice / speed / pitch लागू कर (TTS तयार झाल्यावर) */
+    private fun applyVoice() {
+        val t = tts ?: return
+        if (!ttsReady) return
+        val v = runCatching { t.voices?.firstOrNull { it.name == vName } }.getOrNull()
+        if (v != null) t.voice = v else t.language = Locale("en", "IN")
+        t.setSpeechRate(vRate)
+        t.setPitch(vPitch)
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,7 +72,9 @@ class MainActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(true)
         web.loadUrl("file:///android_asset/index.html")
 
-        tts = TextToSpeech(this) { st -> if (st == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN") }
+        tts = TextToSpeech(this) { st ->
+            if (st == TextToSpeech.SUCCESS) { ttsReady = true; applyVoice() }
+        }
 
         MeterService.start(this)
         askOnce()
@@ -146,6 +162,29 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun speak(text: String) { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "r") }
+
+        /** Phone मधले सगळे TTS voices: [{name, lang, net}] */
+        @JavascriptInterface
+        fun voices(): String {
+            val arr = org.json.JSONArray()
+            if (!ttsReady) return arr.toString()
+            runCatching {
+                tts?.voices?.forEach { v ->
+                    if (v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true) return@forEach
+                    arr.put(org.json.JSONObject()
+                        .put("name", v.name)
+                        .put("lang", v.locale.toLanguageTag())
+                        .put("net", v.isNetworkConnectionRequired))
+                }
+            }
+            return arr.toString()
+        }
+
+        @JavascriptInterface
+        fun setVoice(name: String, rate: Float, pitch: Float) {
+            vName = name; vRate = rate; vPitch = pitch
+            applyVoice()
+        }
 
         @JavascriptInterface
         fun printPage() = runOnUiThread {

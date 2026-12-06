@@ -93,6 +93,19 @@ select{background:var(--card);color:var(--tx);border:1px solid var(--line);borde
    background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 6px 30px #000a}
  .side .card{padding:8px}.side h3{font-size:11px;margin-bottom:4px}.row{font-size:12px;padding:1px 0}
 }
+
+#vp{display:none;position:fixed;inset:0;background:#000b;z-index:20;align-items:center;justify-content:center;padding:10px}
+#vp.show{display:flex}
+.vbox{background:var(--card);border:1px solid var(--line);border-radius:16px;width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden}
+.vhead{display:flex;justify-content:space-between;align-items:center;font-size:16px}.vhead button{padding:4px 10px}
+.vtabs{display:flex;gap:6px}.vtab{flex:1;padding:6px;border-radius:999px;font-size:14px}.vtab.on{background:#0E2A3A;border-color:var(--acc)}
+#vList{overflow-y:auto;flex:1;min-height:80px;border:1px solid var(--line);border-radius:10px}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #1B2230;font-size:14px;cursor:pointer}
+.vrow small{color:var(--mut);font-size:11px}.vrow.on{background:#0E2A3A}.vrow.on b::before{content:"✓ ";color:var(--ok)}
+.vrow button{padding:6px 10px;font-size:13px;flex:0 0 auto}.vnet{font-size:11px;color:var(--warn)}
+.vctl{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px}.vctl label{display:flex;flex-direction:column;gap:2px}
+.vchk{flex-direction:row!important;align-items:center;gap:6px!important}
+@media (max-height:540px){.vbox{padding:8px;gap:5px}.vctl{font-size:11px;grid-template-columns:repeat(4,1fr);gap:4px 8px}.vrow{padding:5px 8px}}
 @media print{body{background:#fff;color:#000}.app>*:not(#report){display:none!important}#report{display:block!important}}
 #report{display:none;font-family:serif;color:#000;padding:20px}
 #report table{border-collapse:collapse;width:100%}#report td,#report th{border:1px solid #999;padding:4px 6px;font-size:12px;text-align:left}
@@ -138,6 +151,7 @@ select{background:var(--card);color:var(--tx);border:1px solid var(--line);borde
         <button id="bReset">Min/Max reset</button>
         <button id="bLog">● Log</button>
         <button id="bVoice">🔊 Voice</button>
+        <button id="bVset" title="Voice settings" style="flex:0 0 46px">⚙</button>
       </div>
     </div>
 
@@ -189,6 +203,17 @@ select{background:var(--card);color:var(--tx);border:1px solid var(--line);borde
   </aside>
 </div>
 
+<div id="vp"><div class="vbox">
+  <div class="vhead"><b>🔊 Voice settings</b><button id="vClose">✕</button></div>
+  <div class="vtabs"><button class="vtab on" data-f="all">सगळे</button><button class="vtab" data-f="en">English</button><button class="vtab" data-f="mr">मराठी</button><button class="vtab" data-f="hi">हिंदी</button></div>
+  <div id="vList"></div>
+  <div class="vctl">
+    <label>Speed <b id="vRateT"></b><input type="range" id="vRate" min="0.5" max="1.5" step="0.1"></label>
+    <label>Pitch <b id="vPitchT"></b><input type="range" id="vPitch" min="0.5" max="1.5" step="0.1"></label>
+    <label>दोन readings मधला delay <select id="vGap"><option value="2">2 sec</option><option value="3">3 sec</option><option value="5">5 sec</option><option value="8">8 sec</option><option value="10">10 sec</option><option value="15">15 sec</option></select></label>
+    <label class="vchk"><input type="checkbox" id="vChg"> Reading बदलले तरच बोल</label>
+  </div>
+</div></div>
 <div id="report"></div>
 </div>
 
@@ -266,16 +291,52 @@ function onReading(m){
   $('flags').innerHTML=flags.map(f=>`<span class="flag ${f[1]?'hot':''}">${f[0]}</span>`).join('');
   const now=Date.now();
   if(S.logging&&now-S.lastLog>1000){S.lastLog=now;addLog()}
-  if(S.voice&&now-S.lastSpeak>3000){S.lastSpeak=now;speak()}
+  if(S.voice&&now-S.lastSpeak>VS.gap*1000){S.lastSpeak=now;speak()}
 }
 function addLog(){const t=new Date().toLocaleTimeString([], {hour12:false});const r=S.ol?'OL':si(S.v,S.mode.u,S.mode.d).join(' ');
   S.log.push({t,mode:S.mode.n,r,raw:S.ol?'':S.v});drawLog()}
 function drawLog(){$('log').innerHTML=S.log.slice(-200).reverse().map(l=>`<div><span>${l.t}</span><span>${l.mode.split(' ')[0]}</span><b>${l.r}</b></div>`).join('');$('logN').textContent=S.log.length?`(${S.log.length})`:''}
-function speak(){if(!NATIVE&&!('speechSynthesis' in window))return;const words={V:'volt',A:'amp',W:'watt',Hz:'hertz','°C':'degree',F:'farad'};
-  const[t,u]=S.ol?['over load','']:si(S.v,S.mode.u,S.mode.d);const base=u.replace(/^[MkmµnpΩ]/,'');
-  const pre={M:'mega',k:'kilo',m:'milli','µ':'micro',n:'nano',p:'pico'}[u[0]]||'';
-  const unitWord=u.includes('Ω')?(pre+' ohm'):(pre+(words[base]||words[u]||''));
-  if(NATIVE&&NATIVE.speak){NATIVE.speak(`${t} ${unitWord}`);return}const s=new SpeechSynthesisUtterance(`${t} ${unitWord}`);s.lang='en-IN';speechSynthesis.cancel();speechSynthesis.speak(s)}
+/* ---- Voice readout: voice निवड, speed, pitch, delay ---- */
+const VS=Object.assign({voice:'',rate:1,pitch:1,gap:3,onChange:true},(()=>{try{return JSON.parse(localStorage.getItem('vs')||'{}')}catch(e){return{}}})());
+function saveVS(){try{localStorage.setItem('vs',JSON.stringify(VS))}catch(e){}applyVoice()}
+function applyVoice(){if(NATIVE&&NATIVE.setVoice)NATIVE.setVoice(VS.voice||'',VS.rate,VS.pitch)}
+const VW={
+ en:{u:{V:'volt',A:'amp',W:'watt',Hz:'hertz','°C':'degree celsius',F:'farad','Ω':'ohm',Wh:'watt hour'},p:{M:'mega',k:'kilo',m:'milli','µ':'micro',n:'nano',p:'pico'},pt:'point',minus:'minus',ol:'over load'},
+ mr:{u:{V:'व्होल्ट',A:'अँपिअर',W:'वॅट',Hz:'हर्ट्झ','°C':'अंश सेल्सिअस',F:'फॅरड','Ω':'ओहम',Wh:'वॅट तास'},p:{M:'मेगा',k:'किलो',m:'मिली','µ':'मायक्रो',n:'नॅनो',p:'पिको'},pt:'पॉइंट',minus:'उणे',ol:'ओव्हर लोड'},
+ hi:{u:{V:'वोल्ट',A:'एम्पियर',W:'वॉट',Hz:'हर्ट्ज़','°C':'डिग्री सेल्सियस',F:'फैराड','Ω':'ओम',Wh:'वॉट घंटा'},p:{M:'मेगा',k:'किलो',m:'मिली','µ':'माइक्रो',n:'नैनो',p:'पिको'},pt:'पॉइंट',minus:'माइनस',ol:'ओवर लोड'}};
+let voiceList=[];
+function voiceLang(){const v=voiceList.find(x=>x.name===VS.voice);const l=(v?v.lang:'en').slice(0,2);return VW[l]?l:'en'}
+function sayText(){const L=VW[voiceLang()];if(S.ol)return L.ol;
+  let[t,u]=si(S.v,S.mode.u,S.mode.d);let n=parseFloat(t);if(isNaN(n))return '';
+  n=+n.toPrecision(4);let neg=n<0;n=Math.abs(n);let [ip,dp]=String(n).split('.');
+  let num=(neg?L.minus+' ':'')+ip+(dp?` ${L.pt} `+dp.split('').join(' '):'');
+  const pre=/^[MkmµnpΩ]/.test(u)&&u!=='Ω'&&u.length>1&&L.p[u[0]]?L.p[u[0]]:'';const base=pre?u.slice(1):u;
+  return `${num} ${pre?pre+' ':''}${L.u[base]||''}`.trim()}
+let lastSaid='';
+function speak(force,textOverride){const txt=textOverride||sayText();if(!txt)return;
+  if(!force&&VS.onChange&&txt===lastSaid)return;lastSaid=txt;
+  if(NATIVE&&NATIVE.speak){NATIVE.speak(txt);return}
+  if(!('speechSynthesis' in window))return;const s=new SpeechSynthesisUtterance(txt);
+  const v=speechSynthesis.getVoices().find(x=>x.name===VS.voice);if(v){s.voice=v;s.lang=v.lang}else s.lang='en-IN';
+  s.rate=VS.rate;s.pitch=VS.pitch;speechSynthesis.cancel();speechSynthesis.speak(s)}
+function loadVoices(){
+  if(NATIVE&&NATIVE.voices){try{voiceList=JSON.parse(NATIVE.voices())}catch(e){voiceList=[]}}
+  else if('speechSynthesis' in window){voiceList=speechSynthesis.getVoices().map(v=>({name:v.name,lang:v.lang,net:!v.localService}))}
+  voiceList.sort((a,b)=>(a.net-b.net)||a.lang.localeCompare(b.lang)||a.name.localeCompare(b.name));return voiceList}
+function langName(l){l=(l||'').toLowerCase();return l.startsWith('mr')?'मराठी':l.startsWith('hi')?'हिंदी':l.startsWith('en-in')?'English (India)':l.startsWith('en')?'English ('+l.slice(3).toUpperCase()+')':l}
+let vFilter='all';
+function openVoicePanel(){loadVoices();$('vp').classList.add('show');drawVoices();
+  $('vRate').value=VS.rate;$('vPitch').value=VS.pitch;$('vGap').value=VS.gap;$('vChg').checked=VS.onChange;$('vRateT').textContent=VS.rate+'×';$('vPitchT').textContent=VS.pitch}
+function drawVoices(){const box=$('vList');
+  const list=voiceList.filter(v=>vFilter==='all'||v.lang.toLowerCase().startsWith(vFilter));
+  if(!list.length){box.innerHTML=`<div class="tiny" style="padding:10px">या भाषेचा voice phone मध्ये नाही. Phone Settings → Text-to-speech → Google → Install voice data मधून ${vFilter==='mr'?'मराठी':vFilter==='hi'?'हिंदी':''} voice download करा.</div>`;return}
+  const cnt={};box.innerHTML=list.map(v=>{const k=langName(v.lang);cnt[k]=(cnt[k]||0)+1;
+    return `<div class="vrow ${v.name===VS.voice?'on':''}" data-n="${v.name}"><div><b>${k} · Voice ${cnt[k]}</b>${v.net?' <span class="vnet">internet लागते</span>':''}<br><small>${v.name}</small></div><button data-t="${v.name}">▶ Test</button></div>`}).join('');
+  box.querySelectorAll('.vrow').forEach(r=>r.onclick=e=>{if(e.target.dataset.t)return;VS.voice=r.dataset.n;saveVS();drawVoices()});
+  box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const keep=VS.voice;VS.voice=b.dataset.t;applyVoice();
+    const L=VW[voiceLang()];const sample={en:'12 point 0 6 volt. ColorCast meter ready.',mr:'12 पॉइंट 0 6 व्होल्ट. कलरकास्ट मीटर तयार आहे.',hi:'12 पॉइंट 0 6 वोल्ट. कलरकास्ट मीटर तैयार है.'}[voiceLang()];
+    setTimeout(()=>{speak(true,sample);VS.voice=keep;setTimeout(applyVoice,4000)},150)})}
+
 
 function onSys(s){
   if(s.bat){const b=s.bat;$('batTx').textContent=`${b.pct}%${b.chg?' ⚡':''}`;$('bP').textContent=b.pct+'%';$('bV').textContent=b.v.toFixed(2)+' V';
@@ -372,7 +433,16 @@ $('bHold').onclick=()=>{S.hold=!S.hold;$('bHold').classList.toggle('on',S.hold)}
 $('bRel').onclick=()=>{if(S.rel==null){S.rel=S.v+(S.rel||0);}else S.rel=null;$('bRel').classList.toggle('on',S.rel!=null);resetStats();send({cmd:'rel'})};
 $('bReset').onclick=resetStats;
 $('bLog').onclick=()=>{S.logging=!S.logging;$('bLog').classList.toggle('on',S.logging);$('bLog').textContent=S.logging?'■ Stop':'● Log';send({cmd:'log',on:S.logging})};
-$('bVoice').onclick=()=>{S.voice=!S.voice;$('bVoice').classList.toggle('on',S.voice);if(S.voice)speak()};
+$('bVoice').onclick=()=>{S.voice=!S.voice;$('bVoice').classList.toggle('on',S.voice);if(S.voice){lastSaid='';speak(true)}};
+$('bVset').onclick=openVoicePanel;
+document.querySelectorAll('.vtab').forEach(b=>b.onclick=()=>{vFilter=b.dataset.f;document.querySelectorAll('.vtab').forEach(x=>x.classList.toggle('on',x===b));drawVoices()});
+$('vRate').oninput=e=>{VS.rate=+e.target.value;$('vRateT').textContent=VS.rate+'×';saveVS()};
+$('vPitch').oninput=e=>{VS.pitch=+e.target.value;$('vPitchT').textContent=VS.pitch;saveVS()};
+$('vGap').onchange=e=>{VS.gap=+e.target.value;saveVS()};
+$('vChg').onchange=e=>{VS.onChange=e.target.checked;saveVS()};
+$('vClose').onclick=()=>$('vp').classList.remove('show');
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{if($('vp').classList.contains('show')){loadVoices();drawVoices()}};
+setTimeout(applyVoice,1500);
 $('aoSel').onchange=e=>send({cmd:'ao',min:+e.target.value});
 $('bClr').onclick=()=>{S.log=[];drawLog()};
 $('bCsv').onclick=()=>{const csv='Time,Mode,Reading,Value\n'+S.log.map(l=>`${l.t},${l.mode},"${l.r}",${l.raw}`).join('\n');
