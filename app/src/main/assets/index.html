@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0B0E13">
+<meta name="mobile-web-app-capable" content="yes">
+<title>ColorCast Smart Meter</title>
+<style>
+:root{--bg:#0B0E13;--card:#121720;--line:#2A313C;--tx:#E6EDF3;--mut:#9AA4B2;--acc:#38BDF8;--ok:#34D399;--warn:#FBBF24;--bad:#F87171}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;user-select:none;touch-action:manipulation}
+button:active{transform:scale(.97)}
+button.on{background:#0E2A3A;border-color:var(--acc);color:#fff}
+.app{display:flex;flex-direction:column;gap:12px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));min-height:100%}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.brand{display:flex;align-items:center;gap:10px}.brand b{font-size:18px}.brand small{display:block;color:var(--mut);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.chip{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.grid{display:grid;grid-template-columns:150px 1fr 260px;gap:12px;flex:1;min-height:0}
+@media (max-width:1100px){.grid{grid-template-columns:120px 1fr}.side{grid-column:1/-1;display:grid!important;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
+@media (max-width:700px){.grid{grid-template-columns:1fr}.modes{display:grid!important;grid-template-columns:repeat(4,1fr)}}
+.modes{display:flex;flex-direction:column;gap:6px}
+.modes button{display:flex;align-items:center;gap:8px;text-align:left;font-size:14px;padding:9px 10px}
+.modes button i{font-style:normal;font-weight:700;width:26px;text-align:center;color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.big{position:relative;display:flex;flex-direction:column;gap:6px}
+.mlabel{color:var(--mut);font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.val{font-family:ui-monospace,"Roboto Mono",Menlo,monospace;font-weight:700;font-size:clamp(56px,11vw,128px);line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.val .u{font-size:.4em;color:var(--mut);font-weight:600}
+.flags{display:flex;gap:6px;flex-wrap:wrap}
+.flag{font-size:12px;padding:3px 8px;border-radius:6px;background:#1B2230;color:var(--mut)}
+.flag.hot{background:#3A2A0E;color:var(--warn)}
+.bar{height:10px;border-radius:5px;background:#1B2230;overflow:hidden}.bar>div{height:100%;width:0;background:var(--acc);transition:width .15s}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:#0F141C;border:1px solid var(--line);border-radius:10px;padding:8px}
+.stat small{color:var(--mut);font-size:11px;display:block}.stat b{font-family:ui-monospace,monospace;font-size:16px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts button{flex:1 1 90px}
+.alert{display:none;align-items:center;gap:10px;background:#3A1414;border:1px solid #7F1D1D;color:#FECACA;border-radius:12px;padding:10px 12px;font-weight:600}
+.alert.show{display:flex}
+#scopeWrap{position:relative;height:300px;touch-action:none;border-radius:12px;overflow:hidden;background:#06090D;border:1px solid var(--line)}
+#scope{width:100%;height:100%;display:block}
+.sctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-top:8px}
+.sctl button{padding:6px 10px;font-size:13px}
+.sread{position:absolute;left:8px;top:6px;font:12px ui-monospace,monospace;color:var(--mut);pointer-events:none;white-space:pre}
+.side{display:flex;flex-direction:column;gap:12px}
+.side h3{margin:0 0 8px;font-size:13px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.row{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}.row b{font-family:ui-monospace,monospace}
+.log{max-height:200px;overflow:auto;font:12px ui-monospace,monospace}
+.log div{display:grid;grid-template-columns:auto 60px 1fr;gap:8px;padding:3px 0;border-bottom:1px solid #1B2230}.log b{text-align:right}
+#tester svg{width:100%;height:120px}
+.tres{font-size:15px;line-height:1.5}
+.hide{display:none!important}
+.tiny{font-size:12px;color:var(--mut)}
+input[type=range]{width:100%}
+select{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px}
+
+/* ===== Compact phone landscape (itel A23 Pro etc.) ===== */
+.infoBtn{display:none}
+@media (max-height:540px) and (orientation:landscape){
+ .app{gap:6px;padding:6px 8px;height:100vh;overflow:hidden;position:relative}
+ header{flex-wrap:nowrap}
+ .brand svg{width:24px;height:24px}.brand b{font-size:14px}.brand small{display:none}
+ .chips{font-size:11px;gap:4px;flex-wrap:nowrap}.chip{padding:3px 7px}
+ #autoOff,#fsBtn{display:none}
+ .infoBtn{display:flex}
+ .grid{grid-template-columns:52px 1fr!important;gap:6px;min-height:0;flex:1;overflow:hidden}
+ .modes{display:flex!important;flex-direction:column;gap:3px;overflow-y:auto;scrollbar-width:none}
+ .modes button{justify-content:center;padding:0;height:calc((100vh - 84px)/12);min-height:18px;flex:0 0 auto;border-radius:8px;font-size:12px}
+ .modes button span{display:none}.modes button i{width:auto;font-size:clamp(11px,4vh,16px)}
+ .card{padding:8px;border-radius:12px}
+ .main{gap:6px;min-height:0;overflow:hidden}
+ .big{gap:4px;height:100%}
+ .mlabel{font-size:12px}
+ .val{font-size:clamp(40px,28vh,150px);gap:6px;flex:1;align-items:center}
+ .big .stats{margin-top:auto}
+ .bar{height:6px}
+ .stats{gap:4px}.stat{padding:3px 6px;border-radius:8px}.stat small{font-size:9px}.stat b{font-size:clamp(10px,3.6vh,15px)}
+ .acts{gap:4px;flex-wrap:nowrap}.acts button{padding:4px 2px;font-size:clamp(10px,3.4vh,14px);border-radius:8px;flex:1 1 0}
+ .flags{min-height:16px}.flag{font-size:10px;padding:1px 6px}
+ .alert{padding:4px 8px;font-size:12px;border-radius:8px}
+ body:not(.m-scope) #scopeCard{display:none}
+ #scopeWrap{height:calc(100vh - 110px)!important}
+ .sctl{gap:3px;font-size:11px;margin-top:4px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}.sctl button{padding:3px 7px;font-size:11px}
+ .sctl .tiny{display:none}
+ #tester svg{height:28vh}.tres{font-size:13px}
+ .side{display:none!important}
+ body.showSide .side{display:flex!important;flex-direction:column;position:absolute;right:6px;top:40px;bottom:6px;width:min(300px,55vw);overflow-y:auto;z-index:5;
+   background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 6px 30px #000a}
+ .side .card{padding:8px}.side h3{font-size:11px;margin-bottom:4px}.row{font-size:12px;padding:1px 0}
+}
+@media print{body{background:#fff;color:#000}.app>*:not(#report){display:none!important}#report{display:block!important}}
+#report{display:none;font-family:serif;color:#000;padding:20px}
+#report table{border-collapse:collapse;width:100%}#report td,#report th{border:1px solid #999;padding:4px 6px;font-size:12px;text-align:left}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34"><rect x="1" y="1" width="32" height="32" rx="9" fill="#161B22" stroke="#2A313C"/><path d="M9 21 L14 13 L19 19 L25 10" fill="none" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>ColorCast Smart Meter</b><small>Measurement unit · v1</small></div>
+  </div>
+  <div class="chips">
+    <span class="chip"><span class="dot" id="linkDot"></span><span id="linkTx">Connecting…</span></span>
+    <span class="chip" id="batChip">🔋 <span id="batTx">--%</span></span>
+    <span class="chip" id="autoOff">⏻ Auto-off 10 min</span>
+    <button class="chip infoBtn" id="infoBtn" style="border-radius:999px">☰ Info</button>
+    <button class="chip" id="demoBtn" style="border-radius:999px">Demo</button>
+    <button class="chip" id="fsBtn" style="border-radius:999px">⛶</button>
+  </div>
+</header>
+
+<div class="alert" id="vpAlert">⚠ Voltage present: probes वर voltage आहे. Ω / Diode / Continuity / Cap test बंद.</div>
+
+<div class="grid">
+  <nav class="modes" id="modes"></nav>
+
+  <section class="main">
+    <div class="card big" id="bigCard">
+      <div class="mlabel"><span id="modeName">DC Voltage</span><span id="range" class="tiny">Auto range</span></div>
+      <div class="val"><span id="val">0.000</span><span class="u" id="unit">V</span></div>
+      <div class="bar"><div id="barFill"></div></div>
+      <div class="flags" id="flags"></div>
+      <div class="stats">
+        <div class="stat"><small>MIN</small><b id="sMin">--</b></div>
+        <div class="stat"><small>MAX</small><b id="sMax">--</b></div>
+        <div class="stat"><small>AVG</small><b id="sAvg">--</b></div>
+        <div class="stat"><small>Samples</small><b id="sN">0</b></div>
+      </div>
+      <div class="acts">
+        <button id="bHold">Hold</button>
+        <button id="bRel">REL Δ</button>
+        <button id="bReset">Min/Max reset</button>
+        <button id="bLog">● Log</button>
+        <button id="bVoice">🔊 Voice</button>
+      </div>
+    </div>
+
+    <div class="card" id="scopeCard">
+      <div id="scopeWrap"><canvas id="scope"></canvas><div class="sread" id="sread"></div></div>
+      <div class="sctl">
+        <button id="scRun">⏸ Pause</button>
+        <button id="scAuto">Auto fit</button>
+        <span>Time/div</span><button data-t="-1">−</button><b id="tdiv">1 ms</b><button data-t="1">+</button>
+        <span>Volt/div</span><button data-v="-1">−</button><b id="vdiv">1 V</b><button data-v="1">+</button>
+        <button id="scCur">Cursors</button>
+        <span class="tiny">Pinch / scroll = zoom · drag = move · double-tap = reset</span>
+      </div>
+    </div>
+
+    <div class="card hide" id="tester">
+      <div class="mlabel"><span>Component tester (ZIF)</span><button id="bTest">▶ Test</button></div>
+      <svg viewBox="0 0 300 120" id="tSvg"></svg>
+      <div class="tres" id="tRes">ZIF मध्ये component टाक आणि Test दाब.</div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h3>Power</h3>
+      <div class="row"><span>Voltage</span><b id="pV">--</b></div>
+      <div class="row"><span>Current</span><b id="pI">--</b></div>
+      <div class="row"><span>Power</span><b id="pP">--</b></div>
+      <div class="row"><span>Energy</span><b id="pE">--</b></div>
+    </div>
+    <div class="card">
+      <h3>Temperature (K-type)</h3>
+      <div class="row"><span>Probe</span><b id="tC">--</b></div>
+      <div class="row"><span>Board</span><b id="tB">--</b></div>
+    </div>
+    <div class="card">
+      <h3>Battery</h3>
+      <div class="row"><span>Level</span><b id="bP">--</b></div>
+      <div class="row"><span>Voltage</span><b id="bV">--</b></div>
+      <div class="row"><span>Status</span><b id="bS">--</b></div>
+      <div class="row"><span>Auto-off</span>
+        <select id="aoSel"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="20">20 min</option><option value="0">Off</option></select></div>
+    </div>
+    <div class="card">
+      <h3>Log <span class="tiny" id="logN"></span></h3>
+      <div class="log" id="log"></div>
+      <div class="acts" style="margin-top:8px"><button id="bCsv">CSV</button><button id="bPdf">Report PDF</button><button id="bClr">Clear</button></div>
+    </div>
+  </aside>
+</div>
+
+<div id="report"></div>
+</div>
+
+<script>
+/* ===== Protocol (ESP32 <-> tablet), JSON over WebSocket ws://<meter>/ws
+ Meter -> tab:
+  {"t":"m","mode":"vdc","v":12.345,"ol":false,"vp":false,"rng":"Auto"}
+  {"t":"sys","bat":{"v":3.95,"pct":78,"chg":false,"full":false},"pw":{"v":12.1,"i":0.53},"tc":31.2,"tb":29.5,"ao":10}
+  {"t":"scope","dt":20,"d":[...volts...]}            dt = sample period in µs
+  {"t":"tester","kind":"npn","pins":{"B":1,"C":2,"E":3},"txt":"hFE 210, Vbe 0.66 V"}
+ Tab -> meter:
+  {"cmd":"mode","m":"vdc"}  {"cmd":"rel"}  {"cmd":"test"}  {"cmd":"ao","min":10}  {"cmd":"scope","run":true}
+*/
+const MODES=[
+ {id:'vdc',n:'DC Voltage',i:'V⎓',u:'V',max:30,d:3},
+ {id:'vac',n:'AC Voltage (RMS)',i:'V~',u:'V',max:21,d:3},
+ {id:'adc',n:'DC Current',i:'A',u:'A',max:10,d:3},
+ {id:'ohm',n:'Resistance',i:'Ω',u:'Ω',max:2e6,d:2},
+ {id:'cont',n:'Continuity',i:'🔔',u:'Ω',max:200,d:1},
+ {id:'diode',n:'Diode',i:'▶|',u:'V',max:3.3,d:3},
+ {id:'cap',n:'Capacitance',i:'⊣⊢',u:'F',max:1e-3,d:3},
+ {id:'hz',n:'Frequency',i:'Hz',u:'Hz',max:1e6,d:2},
+ {id:'temp',n:'Temperature',i:'°C',u:'°C',max:1000,d:1},
+ {id:'pwr',n:'Power',i:'W',u:'W',max:100,d:3},
+ {id:'tester',n:'Component tester',i:'⊿',u:'',max:1,d:0},
+ {id:'scope',n:'Scope',i:'∿',u:'V',max:30,d:3},
+];
+const $=id=>document.getElementById(id);
+const NATIVE=window.MeterApp||null; /* Android app bridge */
+const S={mode:MODES[0],hold:false,rel:null,logging:false,voice:false,demo:false,ws:null,linked:false,
+ v:0,min:Infinity,max:-Infinity,sum:0,n:0,log:[],lastSpeak:0,lastLog:0,energy:0,lastSys:0,vp:false,ol:false};
+
+/* ---- number formatting with SI prefix ---- */
+function si(x,u,d=3){
+  if(x==null||isNaN(x))return['--',u];
+  if(x===0)return[(0).toFixed(d),u];
+  if(['°C','V','A','W','Hz'].includes(u)&&u!=='Hz'&&Math.abs(x)>=0.001||u==='°C')return[x.toFixed(d),u];
+  const P=[[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n'],[1e-12,'p']];
+  const a=Math.abs(x);for(const[f,p]of P){if(a>=f||f===1e-12){const s=(x/f);return[s.toFixed(s>=100?1:d>2?3:2),p+u]}}
+}
+
+/* ---- modes UI ---- */
+const nav=$('modes');
+MODES.forEach(m=>{const b=document.createElement('button');b.innerHTML=`<i>${m.i}</i><span>${m.n.split(' (')[0]}</span>`;b.title=m.n;b.onclick=()=>setMode(m.id);b.id='m_'+m.id;nav.appendChild(b)});
+function setMode(id){
+  S.mode=MODES.find(m=>m.id===id);document.body.className=document.body.className.replace(/\bm-\S+/g,'').trim()+' m-'+id;document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('on',b.id==='m_'+id));
+  $('modeName').textContent=S.mode.n;$('unit').textContent=S.mode.u;resetStats();S.rel=null;$('bRel').classList.remove('on');
+  $('tester').classList.toggle('hide',id!=='tester');$('bigCard').classList.toggle('hide',id==='tester'||id==='scope');$('scopeCard').classList.toggle('hide',id==='tester');
+  $('scopeWrap').style.height=id==='scope'?'min(60vh,520px)':'300px';
+  send({cmd:'mode',m:id});resizeScope();
+}
+
+/* ---- stats ---- */
+function resetStats(){S.min=Infinity;S.max=-Infinity;S.sum=0;S.n=0;showStats()}
+function showStats(){const u=S.mode.u,d=S.mode.d;
+  $('sMin').textContent=S.n?si(S.min,u,d).join(' '):'--';$('sMax').textContent=S.n?si(S.max,u,d).join(' '):'--';
+  $('sAvg').textContent=S.n?si(S.sum/S.n,u,d).join(' '):'--';$('sN').textContent=S.n}
+
+/* ---- reading from meter ---- */
+function onReading(m){
+  S.vp=!!m.vp;$('vpAlert').classList.toggle('show',S.vp&&['ohm','cont','diode','cap'].includes(S.mode.id));
+  if(m.mode&&m.mode!==S.mode.id)return;
+  if(S.hold)return;
+  S.ol=!!m.ol;let v=m.v;if(S.rel!=null&&!S.ol)v-=S.rel;S.v=v;
+  const flags=[];
+  if(S.ol){$('val').textContent='OL';$('barFill').style.width='100%'}
+  else{const[t,u]=si(v,S.mode.u,S.mode.d);$('val').textContent=t;$('unit').textContent=u;
+    $('barFill').style.width=Math.min(100,Math.abs(v)/S.mode.max*100)+'%';
+    S.min=Math.min(S.min,v);S.max=Math.max(S.max,v);S.sum+=v;S.n++;showStats()}
+  if(m.rng)$('range').textContent=m.rng;
+  if(S.mode.id==='cont'&&!S.ol&&v<30)flags.push(['BEEP · Short / continuity',1]);
+  if(S.mode.id==='diode'&&!S.ol){if(v<0.05)flags.push(['Short – diode खराब',1]);else if(v<0.45)flags.push(['Schottky',0]);else if(v<1)flags.push(['Silicon diode OK',0]);else flags.push(['LED / zener?',0])}
+  if(S.mode.id==='diode'&&S.ol)flags.push(['Open / reverse',0]);
+  if(S.rel!=null)flags.push(['REL Δ',1]);if(S.hold)flags.push(['HOLD',1]);if(S.logging)flags.push(['● REC',1]);
+  $('flags').innerHTML=flags.map(f=>`<span class="flag ${f[1]?'hot':''}">${f[0]}</span>`).join('');
+  const now=Date.now();
+  if(S.logging&&now-S.lastLog>1000){S.lastLog=now;addLog()}
+  if(S.voice&&now-S.lastSpeak>3000){S.lastSpeak=now;speak()}
+}
+function addLog(){const t=new Date().toLocaleTimeString([], {hour12:false});const r=S.ol?'OL':si(S.v,S.mode.u,S.mode.d).join(' ');
+  S.log.push({t,mode:S.mode.n,r,raw:S.ol?'':S.v});drawLog()}
+function drawLog(){$('log').innerHTML=S.log.slice(-200).reverse().map(l=>`<div><span>${l.t}</span><span>${l.mode.split(' ')[0]}</span><b>${l.r}</b></div>`).join('');$('logN').textContent=S.log.length?`(${S.log.length})`:''}
+function speak(){if(!NATIVE&&!('speechSynthesis' in window))return;const words={V:'volt',A:'amp',W:'watt',Hz:'hertz','°C':'degree',F:'farad'};
+  const[t,u]=S.ol?['over load','']:si(S.v,S.mode.u,S.mode.d);const base=u.replace(/^[MkmµnpΩ]/,'');
+  const pre={M:'mega',k:'kilo',m:'milli','µ':'micro',n:'nano',p:'pico'}[u[0]]||'';
+  const unitWord=u.includes('Ω')?(pre+' ohm'):(pre+(words[base]||words[u]||''));
+  if(NATIVE&&NATIVE.speak){NATIVE.speak(`${t} ${unitWord}`);return}const s=new SpeechSynthesisUtterance(`${t} ${unitWord}`);s.lang='en-IN';speechSynthesis.cancel();speechSynthesis.speak(s)}
+
+function onSys(s){
+  if(s.bat){const b=s.bat;$('batTx').textContent=`${b.pct}%${b.chg?' ⚡':''}`;$('bP').textContent=b.pct+'%';$('bV').textContent=b.v.toFixed(2)+' V';
+    chgWarn(!!b.chg||!!b.full);NATIVE&&NATIVE.charging&&NATIVE.charging(!!b.chg);$('bS').textContent=b.full?'Full ✓':b.chg?'Charging ⚡':b.pct<15?'Low!':'On battery';$('bS').style.color=b.pct<15&&!b.chg?'var(--bad)':''}
+  if(s.pw){const p=s.pw.v*s.pw.i,now=Date.now();if(S.lastSys)S.energy+=p*(now-S.lastSys)/3.6e6;S.lastSys=now;
+    $('pV').textContent=s.pw.v.toFixed(3)+' V';$('pI').textContent=si(s.pw.i,'A').join(' ');$('pP').textContent=si(p,'W').join(' ');$('pE').textContent=si(S.energy,'Wh').join(' ');
+    if(S.mode.id==='pwr')onReading({mode:'pwr',v:p})}
+  if(s.tc!=null){$('tC').textContent=s.tc.toFixed(1)+' °C';if(S.mode.id==='temp')onReading({mode:'temp',v:s.tc})}
+  if(s.tb!=null)$('tB').textContent=s.tb.toFixed(1)+' °C';
+  if(s.ao!=null){$('autoOff').textContent=s.ao?`⏻ Auto-off ${s.ao} min`:'⏻ Auto-off OFF'}
+}
+
+/* ---- tester ---- */
+function onTester(r){
+  const svg=$('tSvg');const P=r.pins||{};
+  const pinTxt=Object.entries(P).map(([k,v])=>`${k}=pin ${v}`).join(', ');
+  const sym={
+   npn:`<circle cx="150" cy="60" r="38" fill="none" stroke="#9AA4B2"/><line x1="60" y1="60" x2="135" y2="60" stroke="#E6EDF3" stroke-width="3"/><line x1="135" y1="38" x2="135" y2="82" stroke="#E6EDF3" stroke-width="4"/><line x1="135" y1="48" x2="175" y2="22" stroke="#E6EDF3" stroke-width="3"/><line x1="135" y1="72" x2="175" y2="98" stroke="#E6EDF3" stroke-width="3"/><path d="M165 88 L175 98 L161 98" fill="none" stroke="#E6EDF3" stroke-width="3"/>`,
+   pnp:`<circle cx="150" cy="60" r="38" fill="none" stroke="#9AA4B2"/><line x1="60" y1="60" x2="135" y2="60" stroke="#E6EDF3" stroke-width="3"/><line x1="135" y1="38" x2="135" y2="82" stroke="#E6EDF3" stroke-width="4"/><line x1="135" y1="48" x2="175" y2="22" stroke="#E6EDF3" stroke-width="3"/><line x1="135" y1="72" x2="175" y2="98" stroke="#E6EDF3" stroke-width="3"/><path d="M147 70 L137 73 L143 82" fill="none" stroke="#E6EDF3" stroke-width="3"/>`,
+   diode:`<line x1="40" y1="60" x2="130" y2="60" stroke="#E6EDF3" stroke-width="3"/><path d="M130 35 L130 85 L175 60Z" fill="#38BDF8"/><line x1="175" y1="35" x2="175" y2="85" stroke="#E6EDF3" stroke-width="4"/><line x1="175" y1="60" x2="260" y2="60" stroke="#E6EDF3" stroke-width="3"/>`,
+   res:`<line x1="30" y1="60" x2="100" y2="60" stroke="#E6EDF3" stroke-width="3"/><rect x="100" y="45" width="100" height="30" fill="none" stroke="#38BDF8" stroke-width="3"/><line x1="200" y1="60" x2="270" y2="60" stroke="#E6EDF3" stroke-width="3"/>`,
+   cap:`<line x1="40" y1="60" x2="140" y2="60" stroke="#E6EDF3" stroke-width="3"/><line x1="140" y1="30" x2="140" y2="90" stroke="#38BDF8" stroke-width="5"/><line x1="160" y1="30" x2="160" y2="90" stroke="#38BDF8" stroke-width="5"/><line x1="160" y1="60" x2="260" y2="60" stroke="#E6EDF3" stroke-width="3"/>`,
+   nmos:`<line x1="60" y1="60" x2="125" y2="60" stroke="#E6EDF3" stroke-width="3"/><line x1="125" y1="35" x2="125" y2="85" stroke="#E6EDF3" stroke-width="3"/><line x1="135" y1="30" x2="135" y2="90" stroke="#38BDF8" stroke-width="4"/><line x1="135" y1="40" x2="180" y2="40" stroke="#E6EDF3" stroke-width="3"/><line x1="135" y1="80" x2="180" y2="80" stroke="#E6EDF3" stroke-width="3"/><line x1="180" y1="20" x2="180" y2="40" stroke="#E6EDF3" stroke-width="3"/><line x1="180" y1="80" x2="180" y2="100" stroke="#E6EDF3" stroke-width="3"/>`,
+  };
+  const bad=r.kind==='short'||r.kind==='none'||r.kind==='bad';
+  const lab=(r.kind==='npn'||r.kind==='pnp')?`<text x='40' y='66' fill='#FBBF24' font-size='15'>B ${P.B??''}</text><text x='185' y='22' fill='#FBBF24' font-size='15'>C ${P.C??''}</text><text x='185' y='108' fill='#FBBF24' font-size='15'>E ${P.E??''}</text>`:r.kind==='diode'?`<text x='40' y='45' fill='#FBBF24' font-size='15'>A ${P.A??''}</text><text x='230' y='45' fill='#FBBF24' font-size='15'>K ${P.K??''}</text>`:'';
+  svg.innerHTML=(sym[r.kind]?sym[r.kind]+lab:null)||`<text x="150" y="68" fill="${bad?'#F87171':'#9AA4B2'}" font-size="22" text-anchor="middle">${bad?'✕':'?'}</text>`;
+  const names={npn:'NPN transistor',pnp:'PNP transistor',diode:'Diode',res:'Resistor',cap:'Capacitor',nmos:'N-MOSFET',pmos:'P-MOSFET',short:'Short – component खराब',none:'काहीच सापडले नाही / Open',bad:'Faulty'};
+  $('tRes').innerHTML=`<b style="color:${bad?'var(--bad)':'var(--ok)'}">${names[r.kind]||r.kind}</b><br>${pinTxt}<br>${r.txt||''}`;
+  S.log.push({t:new Date().toLocaleTimeString([], {hour12:false}),mode:'Tester',r:(names[r.kind]||r.kind)+' '+(r.txt||''),raw:''});drawLog();
+}
+$('bTest').onclick=()=>{$('tRes').textContent='Testing…';send({cmd:'test'});if(S.demo)setTimeout(()=>onTester(demoTester()),700)};
+
+/* ---- scope with zoom/pan ---- */
+const cv=$('scope'),cx=cv.getContext('2d');
+const TDIV=[1e-5,2e-5,5e-5,1e-4,2e-4,5e-4,1e-3,2e-3,5e-3,1e-2,2e-2,5e-2,0.1];
+const VDIV=[0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10];
+const SC={run:true,ti:6,vi:6,off:0,yoff:0,data:[],dt:20e-6,cur:false,c1:0.3,c2:0.7};
+function resizeScope(){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;cx.setTransform(dpr,0,0,dpr,0,0);drawScope()}
+addEventListener('resize',resizeScope);
+function fmtT(s){return s>=1?s+' s':s>=1e-3?+(s*1e3).toPrecision(3)+' ms':+(s*1e6).toPrecision(3)+' µs'}
+function fmtV(v){return Math.abs(v)<1?+(v*1e3).toPrecision(3)+' mV':+v.toPrecision(3)+' V'}
+function drawScope(){
+  const W=cv.clientWidth,H=cv.clientHeight;cx.clearRect(0,0,W,H);
+  cx.strokeStyle='#18202B';cx.lineWidth=1;
+  for(let i=0;i<=10;i++){const x=i*W/10;cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,H);cx.stroke()}
+  for(let i=0;i<=8;i++){const y=i*H/8;cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke()}
+  cx.strokeStyle='#2A3542';cx.beginPath();cx.moveTo(0,H/2+SC.yoff);cx.lineTo(W,H/2+SC.yoff);cx.stroke();
+  const td=TDIV[SC.ti],vd=VDIV[SC.vi];$('tdiv').textContent=fmtT(td);$('vdiv').textContent=fmtV(vd);
+  const d=SC.data;if(!d.length)return;
+  const span=td*10,pxs=W/span,pyv=H/8/vd;
+  // trigger: first rising crossing of mean
+  let mean=0;for(const v of d)mean+=v;mean/=d.length;let st=0;for(let i=1;i<d.length/2;i++){if(d[i-1]<mean&&d[i]>=mean){st=i;break}}
+  cx.strokeStyle='#38BDF8';cx.lineWidth=2;cx.beginPath();let first=true;
+  for(let i=st;i<d.length;i++){const t=(i-st)*SC.dt-SC.off;if(t<0)continue;const x=t*pxs;if(x>W)break;const y=H/2+SC.yoff-d[i]*pyv;
+    if(first){cx.moveTo(x,y);first=false}else cx.lineTo(x,y)}
+  cx.stroke();
+  let mn=Infinity,mx=-Infinity;for(const v of d){if(v<mn)mn=v;if(v>mx)mx=v}
+  let f='--';{let c=0,a=-1,b=-1;for(let i=1;i<d.length;i++)if(d[i-1]<mean&&d[i]>=mean){if(a<0)a=i;b=i;c++}if(c>1)f=si((c-1)/((b-a)*SC.dt),'Hz').join(' ')}
+  let txt=`Vpp ${fmtV(mx-mn)}   Max ${fmtV(mx)}   Min ${fmtV(mn)}   f ${f}`;
+  if(SC.cur){cx.strokeStyle='#FBBF24';cx.setLineDash([5,4]);[SC.c1,SC.c2].forEach(c=>{cx.beginPath();cx.moveTo(c*W,0);cx.lineTo(c*W,H);cx.stroke()});cx.setLineDash([]);
+    const dt=(SC.c2-SC.c1)*span;txt+=`\nΔt ${fmtT(Math.abs(dt))}   1/Δt ${si(1/Math.abs(dt),'Hz').join(' ')}`}
+  $('sread').textContent=txt;
+}
+function onScope(m){if(!SC.run)return;SC.data=m.d;SC.dt=(m.dt||20)*1e-6;drawScope()}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{SC.ti=Math.max(0,Math.min(TDIV.length-1,SC.ti+ +b.dataset.t));drawScope()});
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SC.vi=Math.max(0,Math.min(VDIV.length-1,SC.vi+ +b.dataset.v));drawScope()});
+$('scRun').onclick=()=>{SC.run=!SC.run;$('scRun').textContent=SC.run?'⏸ Pause':'▶ Run';$('scRun').classList.toggle('on',!SC.run);send({cmd:'scope',run:SC.run})};
+$('scCur').onclick=()=>{SC.cur=!SC.cur;$('scCur').classList.toggle('on',SC.cur);drawScope()};
+function autoFit(){const d=SC.data;if(!d.length)return;let mn=Math.min(...d),mx=Math.max(...d);const pp=Math.max(mx-mn,1e-3);
+  SC.vi=VDIV.findIndex(v=>v*6>=pp);if(SC.vi<0)SC.vi=VDIV.length-1;SC.yoff=((mx+mn)/2)*(cv.clientHeight/8/VDIV[SC.vi]);
+  let mean=(mx+mn)/2,a=-1,b=-1,c=0;for(let i=1;i<d.length;i++)if(d[i-1]<mean&&d[i]>=mean){if(a<0)a=i;b=i;c++}
+  if(c>1){const per=(b-a)/(c-1)*SC.dt;SC.ti=TDIV.findIndex(t=>t*10>=per*3);if(SC.ti<0)SC.ti=TDIV.length-1}SC.off=0;drawScope()}
+$('scAuto').onclick=autoFit;
+// gestures
+const wrap=$('scopeWrap');const ptrs=new Map();let pinch0=null,lastTap=0,drag=null;
+wrap.addEventListener('wheel',e=>{e.preventDefault();if(e.shiftKey)SC.vi=Math.max(0,Math.min(VDIV.length-1,SC.vi+(e.deltaY>0?1:-1)));else SC.ti=Math.max(0,Math.min(TDIV.length-1,SC.ti+(e.deltaY>0?1:-1)));drawScope()},{passive:false});
+wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){const now=Date.now();if(now-lastTap<300){SC.off=0;SC.yoff=0;SC.ti=6;SC.vi=6;drawScope()}lastTap=now;
+    const r=wrap.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width;
+    if(SC.cur&&Math.abs(fx-SC.c1)<0.04)drag={c:'c1'};else if(SC.cur&&Math.abs(fx-SC.c2)<0.04)drag={c:'c2'};else drag={x:e.clientX,y:e.clientY,off:SC.off,yoff:SC.yoff}}
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0={dx:Math.abs(a.x-b.x)+1,dy:Math.abs(a.y-b.y)+1,ti:SC.ti,vi:SC.vi};drag=null}});
+wrap.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});const r=wrap.getBoundingClientRect();
+  if(ptrs.size===2&&pinch0){const[a,b]=[...ptrs.values()];const sx=(Math.abs(a.x-b.x)+1)/pinch0.dx,sy=(Math.abs(a.y-b.y)+1)/pinch0.dy;
+    if(pinch0.dx>pinch0.dy)SC.ti=Math.max(0,Math.min(TDIV.length-1,pinch0.ti-Math.round(Math.log2(sx)*1.5)));
+    else SC.vi=Math.max(0,Math.min(VDIV.length-1,pinch0.vi-Math.round(Math.log2(sy)*1.5)));drawScope()}
+  else if(drag){if(drag.c){SC[drag.c]=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))}
+    else{SC.off=Math.max(0,drag.off-(e.clientX-drag.x)/r.width*TDIV[SC.ti]*10);SC.yoff=drag.yoff+(e.clientY-drag.y)}drawScope()}});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=null;if(!ptrs.size)drag=null};
+wrap.addEventListener('pointerup',up);wrap.addEventListener('pointercancel',up);
+
+/* ---- buttons ---- */
+$('bHold').onclick=()=>{S.hold=!S.hold;$('bHold').classList.toggle('on',S.hold)};
+$('bRel').onclick=()=>{if(S.rel==null){S.rel=S.v+(S.rel||0);}else S.rel=null;$('bRel').classList.toggle('on',S.rel!=null);resetStats();send({cmd:'rel'})};
+$('bReset').onclick=resetStats;
+$('bLog').onclick=()=>{S.logging=!S.logging;$('bLog').classList.toggle('on',S.logging);$('bLog').textContent=S.logging?'■ Stop':'● Log';send({cmd:'log',on:S.logging})};
+$('bVoice').onclick=()=>{S.voice=!S.voice;$('bVoice').classList.toggle('on',S.voice);if(S.voice)speak()};
+$('aoSel').onchange=e=>send({cmd:'ao',min:+e.target.value});
+$('bClr').onclick=()=>{S.log=[];drawLog()};
+$('bCsv').onclick=()=>{const csv='Time,Mode,Reading,Value\n'+S.log.map(l=>`${l.t},${l.mode},"${l.r}",${l.raw}`).join('\n');
+  const fn=`meter_log_${Date.now()}.csv`;if(NATIVE&&NATIVE.saveFile){NATIVE.saveFile(fn,csv);return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=fn;a.click()};
+$('bPdf').onclick=()=>{const cust=prompt('Customer / device नाव (repair report):','')||'-';
+  $('report').innerHTML=`<h2>ColorCast – Repair Test Report</h2><p>ColorCast Creative Printing &amp; Customization Studio, Kolhapur<br>Date: ${new Date().toLocaleString()}<br>Device / customer: ${cust.replace(/</g,'&lt;')}</p>
+  <table><tr><th>Time</th><th>Test</th><th>Result</th></tr>${S.log.map(l=>`<tr><td>${l.t}</td><td>${l.mode}</td><td>${l.r}</td></tr>`).join('')||'<tr><td colspan=3>No readings logged</td></tr>'}</table>
+  <p style="margin-top:30px">Checked by: ____________________</p>`;setTimeout(()=>{NATIVE&&NATIVE.printPage?NATIVE.printPage():print()},100)};
+$('fsBtn').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
+$('demoBtn').onclick=()=>setDemo(!S.demo);
+$('infoBtn').onclick=()=>document.body.classList.toggle('showSide');
+
+/* ---- WebSocket ---- */
+function send(o){if(S.ws&&S.ws.readyState===1)S.ws.send(JSON.stringify(o))}
+function link(on,tx){S.linked=on;$('linkDot').style.background=on?'var(--ok)':S.demo?'var(--warn)':'var(--bad)';$('linkTx').textContent=tx}
+function connect(){
+  const host=(location.protocol.startsWith('http')&&location.host)?location.host:'192.168.4.1';
+  let ws;try{ws=new WebSocket(`ws://${host}/ws`)}catch(e){setTimeout(connect,3000);return}
+  S.ws=ws;let ping=0;
+  ws.onopen=()=>{link(true,'Meter linked');NATIVE&&NATIVE.linked&&NATIVE.linked(true);if(S.demo)setDemo(false);send({cmd:'mode',m:S.mode.id});send({cmd:'hello',ua:'tab'})};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+    if(m.t==='m')onReading(m);else if(m.t==='sys')onSys(m);else if(m.t==='scope')onScope(m);else if(m.t==='tester')onTester(m);
+    else if(m.t==='pong')link(true,`Meter linked · ${Date.now()-ping} ms`)};
+  const pi=setInterval(()=>{ping=Date.now();send({cmd:'ping'})},3000);
+  ws.onclose=()=>{clearInterval(pi);NATIVE&&NATIVE.linked&&NATIVE.linked(false);link(false,S.demo?'Demo data':'Meter not found – retrying');setTimeout(connect,2000)};
+  ws.onerror=()=>ws.close();
+}
+
+/* ---- Demo data (meter जोडलेला नसताना UI पाहण्यासाठी) ---- */
+let demoT=null,dph=0;
+function setDemo(on){S.demo=on;$('demoBtn').classList.toggle('on',on);clearInterval(demoT);
+  if(on){link(S.linked,'Demo data');demoT=setInterval(demoTick,100)}else link(S.linked,S.linked?'Meter linked':'Meter not found – retrying')}
+function demoTick(){dph+=0.1;const r=Math.random()-0.5;const m=S.mode.id;
+  const vals={vdc:12.06+r*0.01,vac:230/10.95+r*0.05,adc:0.532+r*0.004,ohm:4687+r*3,cont:0.8+r*0.1,diode:0.652+r*0.002,cap:47.2e-6+r*0.2e-6,hz:50.01+r*0.02,scope:3.3};
+  if(m in vals)onReading({mode:m,v:vals[m],vp:false});
+  if(Math.floor(dph*10)%5===0){const p=Math.round(78-dph/60);onSys({bat:{v:3.7+p/200,pct:p,chg:false},pw:{v:12.06+r*0.01,i:0.532+r*0.004},tc:31.2+r*0.2,tb:29.5,ao:10})}
+  if(m==='scope'||true){const d=[];const f=1000;for(let i=0;i<1000;i++){const t=i*20e-6;d.push(1.65*Math.sin(2*Math.PI*f*t+dph)+0.4*Math.sin(2*Math.PI*3*f*t)+(Math.random()-0.5)*0.05)}onScope({dt:20,d})}
+}
+function demoTester(){const k=['npn','diode','res','cap','pnp'][Math.floor(Math.random()*5)];
+  return {npn:{kind:'npn',pins:{B:2,C:3,E:1},txt:'hFE 214 · Vbe 0.66 V · S8050?'},pnp:{kind:'pnp',pins:{B:2,C:1,E:3},txt:'hFE 180 · Vbe 0.64 V'},
+   diode:{kind:'diode',pins:{A:1,K:2},txt:'Vf 0.652 V · silicon'},res:{kind:'res',pins:{'1':1,'2':3},txt:'4.68 kΩ'},cap:{kind:'cap',pins:{'1':2,'2':3},txt:'47.2 µF · ESR 0.3 Ω'}}[k]}
+
+/* ---- Android app bridge (app मध्ये चालत असेल तर) ---- */
+function chgWarn(on){let el=$('chgAlert');if(!el){el=document.createElement('div');el.id='chgAlert';el.className='alert';el.textContent='⚡ Box charging ला लावला आहे: probes वापरू नका (फक्त कमी voltage).';$('vpAlert').after(el)}el.classList.toggle('show',on)}
+/* ---- start ---- */
+setMode('vdc');resizeScope();connect();
+if(!NATIVE&&(!location.protocol.startsWith('http')||location.hostname!=='192.168.4.1'))setTimeout(()=>{if(!S.linked)setDemo(true)},2500);
+</script>
+</body>
+</html>
