@@ -93,6 +93,38 @@ select{background:var(--card);color:var(--tx);border:1px solid var(--line);borde
    background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 6px 30px #000a}
  .side .card{padding:8px}.side h3{font-size:11px;margin-bottom:4px}.row{font-size:12px;padding:1px 0}
 }
+
+/* ===== 2-slide mode pager (phone) ===== */
+#pager{display:none}
+@media (max-height:540px) and (orientation:landscape){
+ .modes{display:none!important}
+ .infoBtn{display:none!important}
+ .grid{grid-template-columns:clamp(160px,33vw,300px) 1fr!important}
+ #pager{display:flex;flex-direction:column;gap:5px;min-height:0;overflow:hidden}
+ .ptabs{display:flex;gap:4px;flex:0 0 auto}
+ .ptabs button{flex:1;padding:5px 0;font-size:clamp(12px,4.4vh,17px);border-radius:999px;font-weight:600}
+ .pages{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0;border-radius:12px}
+ .pages::-webkit-scrollbar{display:none}
+ .page{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:1fr 1fr;gap:5px;padding-right:1px}
+ .page button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px;border-radius:12px;min-height:0}
+ .page button i{font-style:normal;font-weight:700;color:var(--acc);font-size:clamp(16px,7vh,30px);line-height:1}
+ .page button span{font-size:clamp(11px,4.3vh,17px);line-height:1.1}
+ .page button.on i{color:#fff}
+ .dots{display:flex;justify-content:center;gap:6px;flex:0 0 auto}
+ .dots b{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots b.on{background:var(--acc)}
+ .val{font-size:clamp(48px,27vh,160px)!important}
+ .mlabel{font-size:clamp(12px,4.4vh,18px)!important}
+ .stat:nth-child(4){display:none}.stats{grid-template-columns:repeat(3,1fr)!important}
+ .stat small{font-size:clamp(9px,3vh,12px)!important}.stat b{font-size:clamp(12px,4.6vh,19px)!important}
+ #bReset{display:none}
+ .acts button{font-size:clamp(12px,4.6vh,18px)!important;padding:6px 2px!important}
+ .flag{font-size:clamp(10px,3.4vh,13px)!important}
+ .sctl{font-size:clamp(11px,3.6vh,14px)!important}.sctl button{font-size:clamp(11px,3.6vh,14px)!important;padding:4px 8px!important}
+ .tres{font-size:clamp(13px,4.6vh,18px)!important}
+ .sread{white-space:pre-wrap;font-size:11px;right:8px;line-height:1.35}
+ .chips{font-size:clamp(11px,3.6vh,14px)!important}
+ .brand b{font-size:clamp(13px,4.6vh,18px)!important}
+}
 @media print{body{background:#fff;color:#000}.app>*:not(#report){display:none!important}#report{display:block!important}}
 #report{display:none;font-family:serif;color:#000;padding:20px}
 #report table{border-collapse:collapse;width:100%}#report td,#report th{border:1px solid #999;padding:4px 6px;font-size:12px;text-align:left}
@@ -119,6 +151,11 @@ select{background:var(--card);color:var(--tx);border:1px solid var(--line);borde
 
 <div class="grid">
   <nav class="modes" id="modes"></nav>
+  <nav id="pager">
+    <div class="ptabs"><button id="pt0" class="on">Basic</button><button id="pt1">More</button></div>
+    <div class="pages" id="pages"></div>
+    <div class="dots"><b id="pd0" class="on"></b><b id="pd1"></b></div>
+  </nav>
 
   <section class="main">
     <div class="card big" id="bigCard">
@@ -234,12 +271,27 @@ function si(x,u,d=3){
 const nav=$('modes');
 MODES.forEach(m=>{const b=document.createElement('button');b.innerHTML=`<i>${m.i}</i><span>${m.n.split(' (')[0]}</span>`;b.title=m.n;b.onclick=()=>setMode(m.id);b.id='m_'+m.id;nav.appendChild(b)});
 function setMode(id){
-  S.mode=MODES.find(m=>m.id===id);document.body.className=document.body.className.replace(/\bm-\S+/g,'').trim()+' m-'+id;document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('on',b.id==='m_'+id));
+  S.mode=MODES.find(m=>m.id===id);document.body.className=document.body.className.replace(/\bm-\S+/g,'').trim()+' m-'+id;document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('on',b.id==='m_'+id));document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===id));
   $('modeName').textContent=S.mode.n;$('unit').textContent=S.mode.u;resetStats();S.rel=null;$('bRel').classList.remove('on');
   $('tester').classList.toggle('hide',id!=='tester');$('bigCard').classList.toggle('hide',id==='tester'||id==='scope');$('scopeCard').classList.toggle('hide',id==='tester');
   $('scopeWrap').style.height=id==='scope'?'min(60vh,520px)':'300px';
   send({cmd:'mode',m:id});resizeScope();
 }
+
+
+/* ---- phone pager: slide 1 = रोजचे, slide 2 = कमी वापरले जाणारे ---- */
+const PAGES=[['vdc','vac','adc','ohm','cont','diode'],['cap','hz','temp','pwr','tester','scope','#info','#report']];
+const XTRA={'#info':{i:'☰',n:'Info',f:()=>document.body.classList.toggle('showSide')},'#report':{i:'⎙',n:'Report',f:()=>$('bPdf').click()}};
+const pagesEl=$('pages');
+PAGES.forEach((ids,pi)=>{const pg=document.createElement('div');pg.className='page';pg.style.gridTemplateRows=`repeat(${Math.ceil(ids.length/2)},1fr)`;
+  ids.forEach(id=>{const b=document.createElement('button');
+    if(XTRA[id]){b.innerHTML=`<i>${XTRA[id].i}</i><span>${XTRA[id].n}</span>`;b.onclick=XTRA[id].f}
+    else{const m=MODES.find(x=>x.id===id);b.dataset.mode=id;b.innerHTML=`<i>${m.i}</i><span>${m.n.split(' (')[0].replace('Component tester','Tester').replace('Temperature','Temp').replace('Capacitance','Capacitor')}</span>`;b.onclick=()=>setMode(id)}
+    pg.appendChild(b)});pagesEl.appendChild(pg)});
+function showPage(i){pagesEl.scrollTo({left:i*pagesEl.clientWidth,behavior:'smooth'})}
+$('pt0').onclick=()=>showPage(0);$('pt1').onclick=()=>showPage(1);
+pagesEl.addEventListener('scroll',()=>{const i=Math.round(pagesEl.scrollLeft/Math.max(1,pagesEl.clientWidth));
+  [0,1].forEach(k=>{$('pt'+k).classList.toggle('on',k===i);$('pd'+k).classList.toggle('on',k===i)})},{passive:true});
 
 /* ---- stats ---- */
 function resetStats(){S.min=Infinity;S.max=-Infinity;S.sum=0;S.n=0;showStats()}
@@ -370,7 +422,7 @@ wrap.addEventListener('pointerup',up);wrap.addEventListener('pointercancel',up);
 /* ---- buttons ---- */
 $('bHold').onclick=()=>{S.hold=!S.hold;$('bHold').classList.toggle('on',S.hold)};
 $('bRel').onclick=()=>{if(S.rel==null){S.rel=S.v+(S.rel||0);}else S.rel=null;$('bRel').classList.toggle('on',S.rel!=null);resetStats();send({cmd:'rel'})};
-$('bReset').onclick=resetStats;
+$('bReset').onclick=resetStats;document.querySelector('.stats').onclick=resetStats;
 $('bLog').onclick=()=>{S.logging=!S.logging;$('bLog').classList.toggle('on',S.logging);$('bLog').textContent=S.logging?'■ Stop':'● Log';send({cmd:'log',on:S.logging})};
 $('bVoice').onclick=()=>{S.voice=!S.voice;$('bVoice').classList.toggle('on',S.voice);if(S.voice)speak()};
 $('aoSel').onchange=e=>send({cmd:'ao',min:+e.target.value});
