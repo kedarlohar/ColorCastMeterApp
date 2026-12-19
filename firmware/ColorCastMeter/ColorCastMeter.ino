@@ -15,6 +15,7 @@
 #include "esp_sleep.h"
 #include "config.h"
 #include "index_html_gz.h"
+#include "types.h"
 
 // ------------------------------------------------------------------
 Adafruit_ADS1115 ads;
@@ -155,7 +156,7 @@ float measureCap(bool* ol) {
 
 // ---------------- frequency (ISR counter, reciprocal) --------------
 volatile uint32_t fCount = 0, fFirst = 0, fLast = 0;
-void IRAM_ATTR fISR() { uint32_t t = micros(); if (fCount == 0) fFirst = t; fLast = t; fCount++; }
+void IRAM_ATTR fISR() { uint32_t t = micros(); if (fCount == 0) fFirst = t; fLast = t; fCount = fCount + 1; }
 float measureFreq(uint32_t gateMs = 500) {
   noInterrupts(); fCount = 0; interrupts();
   attachInterrupt(digitalPinToInterrupt(PIN_FREQ), fISR, RISING);
@@ -230,7 +231,6 @@ void updateBattery() {
 }
 
 // ---------------- component tester --------------------------------
-enum TPM { TZ, H680, L680, H470, L470 };
 void tp(int i, TPM m) {
   pinMode(TP_470K[i], INPUT); pinMode(TP_680[i], INPUT);
   if (m == H680 || m == L680) { pinMode(TP_680[i], OUTPUT); digitalWrite(TP_680[i], m == H680); }
@@ -239,7 +239,6 @@ void tp(int i, TPM m) {
 void tpAllLow() { for (int i = 0; i < 3; i++) tp(i, L680); delay(20); for (int i = 0; i < 3; i++) tp(i, TZ); }
 float smv(int i) { int s = 0; for (int k = 0; k < 4; k++) s += analogReadMilliVolts(TP_SENSE[i]); return s / 4.0f; }
 
-struct PairR { float vd, ima; bool cond; };
 PairR pairTest(int a, int b) {
   tpAllLow(); for (int i = 0; i < 3; i++) tp(i, TZ);
   tp(a, H680); tp(b, L680); delay(5);
