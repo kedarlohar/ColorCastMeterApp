@@ -52,6 +52,7 @@ bar_sec = [18, 16];
 probe_d = 11.5;   // probe pen diameter (+clearance)
 clip_y  = [42, 92];
 clip_z  = 38;
+clip_scr = 19;    // clip screw offset (above / below the rings)
 
 font = "DejaVu Sans:style=Bold";
 eng = 0.6;  $fn = 48;  eps = 0.01;
@@ -108,13 +109,13 @@ module body() {
         cube([W - 2*wall, groove_d*c45 + tab_t*1.2 + 9, groove_d*s45 + 5]);
       intersection() { outer(); for (p = boss_pos) translate([p[0], p[1], 0]) cylinder(d=8.5, h=H-top_t-1); }
       // internal bosses for the probe clip inserts (left wall)
-      for (y = clip_y, dz = [-9, 9]) translate([wall-eps, y, clip_z + dz]) rotate([0,90,0]) cylinder(d=8, h=ins_h);
+      for (y = clip_y, dz = [-clip_scr, clip_scr]) translate([wall-eps, y, clip_z + dz]) rotate([0,90,0]) cylinder(d=8, h=ins_h);
       front_frame() for (sx=[-1,1], sz=[-1,1])
         translate([lcd_c[0] + sx*lcd_pitch[0]/2, wall-eps, lcd_c[1] + sz*lcd_pitch[1]/2])
           rotate([-90,0,0]) cylinder(d=2.7, h=5);
     }
     for (p = boss_pos) translate([p[0], p[1], -eps]) cylinder(d=ins_d, h=ins_h+1);
-    for (y = clip_y, dz = [-9, 9]) translate([-eps, y, clip_z + dz]) rotate([0,90,0]) cylinder(d=ins_d, h=wall+ins_h);
+    for (y = clip_y, dz = [-clip_scr, clip_scr]) translate([-eps, y, clip_z + dz]) rotate([0,90,0]) cylinder(d=ins_d, h=wall+ins_h);
 
     // tablet groove (full width, open at the sides)
     rotate([90,0,90]) translate([0,0,-1]) linear_extrude(W+2) groove_2d();
@@ -217,17 +218,22 @@ module handle() {
   }
 }
 // =================== PROBE CLIP ===================
-module clip() {          // built in body frame: flange on the left wall, ring toward -x
-  t = 3; ri = probe_d/2; ro = ri + 2.4;
+module clip() {          // 2 probes (red + black): two rings stacked, snap in from the side
+  t = 3; ri = probe_d/2; ro = ri + 2.4; pitch = 2*ro + 1.5;
+  cx = -t - 1.2 - ro;
   difference() {
     union() {
-      translate([-t, -6, -15]) cube([t, 12, 30]);
-      hull() { translate([-t, -6, -ro]) cube([0.1, 12, 2*ro]); translate([-t - 1.5 - ro, -6, 0]) rotate([-90,0,0]) cylinder(r=ro, h=12); }
+      translate([-t, -6, -clip_scr - 5]) cube([t, 12, 2*clip_scr + 10]);
+      for (dz = [-pitch/2, pitch/2]) hull() {
+        translate([-t, -6, dz - ro]) cube([0.1, 12, 2*ro]);
+        translate([cx, -6, dz]) rotate([-90,0,0]) cylinder(r=ro, h=12);
+      }
     }
-    translate([-t - 1.5 - ro, -7, 0]) rotate([-90,0,0]) cylinder(r=ri, h=14);
-    translate([-t - 1.5 - ro - ri*0.72, -7, 0]) cube([ri*1.44, 14, ro + 2]);       // snap-in opening (top)
-    for (dz = [-9, 9]) { translate([1, 0, dz]) rotate([0,-90,0]) cylinder(d=3.4, h=20);
-                         translate([-t - eps, 0, dz]) rotate([0,90,0]) cylinder(d1=0, d2=0, h=0); }
+    for (dz = [-pitch/2, pitch/2]) {
+      translate([cx, -7, dz]) rotate([-90,0,0]) cylinder(r=ri, h=14);
+      translate([cx - ro - 1, -7, dz - ri*0.72]) cube([ro + 1, 14, ri*1.44]);    // snap opening (outward)
+    }
+    for (dz = [-clip_scr, clip_scr]) translate([1, 0, dz]) rotate([0,-90,0]) cylinder(d=3.4, h=20);
   }
 }
 
@@ -264,7 +270,7 @@ else {
   color("#3b4452") translate([W, 0, H]) mirror([1,0,0]) cheek();
   color("#38BDF8") translate([cheek_w, Yg + bar_y, H + bar_z]) handle();
   for (y = clip_y) color("#38BDF8") translate([0, y, clip_z]) clip();
-  %for (y = clip_y[0]) translate([-3 - 1.5 - probe_d/2 - 2.4, y - 20, clip_z]) rotate([-90,0,0]) cylinder(d=10, h=130);
+  %for (dz = [-1, 1]) translate([-3 - 1.2 - probe_d/2 - 2.4, clip_y[0] - 20, clip_z + dz*(probe_d/2 + 2.4 + 0.75)]) rotate([-90,0,0]) cylinder(d=10, h=130);
   color("#555") base();
   // tablet ghost (10" landscape)
   %translate([(W-240)/2, Yg - groove_d*c45, H - groove_d*s45]) rotate([tab_angle,0,0]) cube([240, 160, tab_t]);
