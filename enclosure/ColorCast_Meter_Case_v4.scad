@@ -35,7 +35,9 @@ btn_x   = 156;  btn_z = 37;  btn_d = 12.2;    // front push button (EN / wake)
 rocker  = [13.2, 19.2];  rocker_yz = [58, 34]; // on the RIGHT side wall
 zif_cut = [43, 17];      zif_y = 50;
 usbc    = [12, 7];       // TP4056 USB-C (back wall)
-usb_esp = [16, 11];      // ESP32 micro-USB (left wall)
+usb_esp = [16, 11];
+tp_mod  = [17.5, 28.2];   // TP4056 USB-C module (W x L) — मोजून बदला
+tp_pad  = 1.8;            // module उचलण्यासाठी pad: USB-C centre = hole centre      // ESP32 micro-USB (left wall)
 
 // PCB at the rear (board y = 0 edge toward the back wall)
 pcb_off = [14, D - 6];
@@ -269,6 +271,12 @@ module base() {
       for (p = pcb_holes) translate(concat(pcb_xy(p), 0)) cylinder(d=7.5, h=standoff_h);
       for (p = pcb_posts) translate(concat(pcb_xy(p), 0)) cylinder(d=5, h=standoff_h);
       for (dy = [-1, 1]) translate([30, 48 + dy*12 - 1, 0]) cube([78, 2, 4]);   // 18650 holder guides
+      // TP4056 cradle: USB-C socket lines up with the back-wall hole
+      translate([W - 30, D - wall - 0.8, 0]) {
+        translate([-tp_mod[0]/2, -tp_mod[1], 0]) cube([tp_mod[0], tp_mod[1] - 4, tp_pad]);            // pad
+        for (sx = [-1, 1]) translate([sx*(tp_mod[0]/2 + 0.35) - (sx < 0 ? 1.6 : 0), -tp_mod[1], 0]) cube([1.6, tp_mod[1] - 2, tp_pad + 3]);  // side rails
+        translate([-tp_mod[0]/2 - 1.95, -tp_mod[1] - 2.1, 0]) cube([tp_mod[0] + 3.9, 1.6, tp_pad + 3]); // end stop
+      }
     }
     for (p = boss_pos) {
       translate([p[0], p[1], -bt-eps]) cylinder(d=3.4, h=bt+1);
