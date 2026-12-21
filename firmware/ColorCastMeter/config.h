@@ -69,4 +69,4 @@ static const int TP_SENSE[3]= {35, 32, 33};
 #define V_PRESENT    0.10f       // Ω modes मध्ये probes वर यापेक्षा जास्त V = alert
 #define CONT_OHM     30.0f       // continuity beep threshold
 #define AUTO_OFF_MIN 10          // default auto power-off (minutes, 0 = off)
-#define VBAT_CUTOFF  3.20f       // battery protection sleep
+#define VBAT_CUTOFF  3.45f       // AP2112K LDO: 3.45V खाली 3.3V टिकत नाही → sleep
