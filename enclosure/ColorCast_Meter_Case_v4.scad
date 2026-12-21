@@ -191,16 +191,39 @@ module stext(t, y, z, s=4) {
 // =================== CHEEK (tablet back support) ===================
 // triangle: slope face = tablet back plane (continues the groove back wall)
 module cheek() {
-  L = cheek_len;
-  difference() {
-    rotate([90,0,90]) linear_extrude(cheek_w)
-      polygon([[Yg, 0], [Yg + L, 0], [Yg + L, L*s45/c45]]);
-    for (y = cheek_screw_y) translate([cheek_w/2, y, -eps]) cylinder(d=ins_d, h=ins_h+0.5);
-    // handle screw (outer side counterbore)
-    translate([-eps, Yg + bar_y, bar_z]) rotate([0,90,0]) cylinder(d=3.4, h=cheek_w+1);
-    translate([-eps, Yg + bar_y, bar_z]) rotate([0,90,0]) cylinder(d=6.5, h=3.2);
-    // lightening slot
-    translate([-1, Yg + L*0.55, 6]) cube([cheek_w+2, L*0.3, L*0.25]);
+  // industrial truss cheek: outer frame + struts, bevelled edges, rubber-pad channel, rivet details
+  L = cheek_len;  w = cheek_w;  fr = 7;              // frame member width
+  module tri() { offset(r=2) offset(delta=-2) polygon([[0,0],[L,0],[L,L*s45/c45]]); }
+  module holes() {
+    offset(r=2.5) offset(delta=-2.5) difference() {
+      offset(delta=-fr) polygon([[0,0],[L,0],[L,L*s45/c45]]);
+      translate([55 - 3.5, -1]) square([7, L+2]);                       // vertical strut (backs the rear insert)
+      hull() { translate([55, 0]) circle(d=7); translate([L - fr/2, L*0.62]) circle(d=7); }   // diagonal brace
+    }
+  }
+  module shape(o=0) {
+    offset(delta=o) difference() { tri(); holes(); }
+    translate([bar_y, bar_z]) circle(r=8);                               // handle boss
+  }
+  translate([0, Yg, 0]) difference() {
+    rotate([90,0,90]) union() {                                          // 2D (y,z) -> extrude along +x
+      linear_extrude(0.6)               shape(-1.0);
+      translate([0,0,0.6]) linear_extrude(0.6) shape(-0.5);
+      translate([0,0,1.2]) linear_extrude(w-2.4) shape(0);
+      translate([0,0,w-1.2]) linear_extrude(0.6) shape(-0.5);
+      translate([0,0,w-0.6]) linear_extrude(0.6) shape(-1.0);
+    }
+    // rubber / felt pad channel on the tablet face (6 mm wide, 1.2 deep)
+    translate([w/2 - 3, 0, 0]) rotate([tab_angle,0,0]) translate([0, 6, -1.2]) cube([6, L/c45 - 12, 2.2]);
+    // heat-set inserts (bottom) + handle screw with counterbore (outer side)
+    for (y = cheek_screw_y) translate([w/2, y - Yg, -eps]) cylinder(d=ins_d, h=ins_h+0.5);
+    translate([-eps, bar_y, bar_z]) rotate([0,90,0]) cylinder(d=3.4, h=w+1);
+    translate([-eps, bar_y, bar_z]) rotate([0,90,0]) cylinder(d=6.5, h=3.2);
+    // engraved hex rivets on both faces
+    for (p = [[12, 3.5], [L - 3.5, 3.5], [L - 3.5, L*s45/c45 - 9]], xf = [-eps, w - 0.6])
+      translate([xf, p[0], p[1]]) rotate([0,90,0]) difference() {
+        cylinder(d=5.2, h=0.6+eps, $fn=6); translate([0,0,-1]) cylinder(d=3.4, h=3, $fn=6);
+      }
   }
 }
 
