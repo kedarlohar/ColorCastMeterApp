@@ -18,8 +18,10 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install esp32:esp32
           arduino-cli lib install "ESP Async WebServer" "Async TCP" "Adafruit ADS1X15" "ArduinoJson" "LiquidCrystal I2C"
-      - name: Compile
+      - name: Compile meter
         run: arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default --output-dir out firmware/ColorCastMeter
+      - name: Compile microscope camera (ESP32-CAM)
+        run: arduino-cli compile --fqbn esp32:esp32:esp32cam --warnings default --output-dir outcam firmware/ColorCastMicroscopeCam
       - name: Publish firmware .bin to Releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -27,5 +29,6 @@ jobs:
           ls -la out
           cp out/ColorCastMeter.ino.merged.bin ColorCastMeter-firmware-full.bin
           cp out/ColorCastMeter.ino.bin ColorCastMeter-firmware-app.bin
+          cp outcam/ColorCastMicroscopeCam.ino.merged.bin ColorCastMicroscopeCam-full.bin
           gh release delete firmware -y --cleanup-tag || true
-          gh release create firmware ColorCastMeter-firmware-full.bin ColorCastMeter-firmware-app.bin --title "ESP32 firmware (build ${{ github.run_number }})" --notes "full.bin = address 0x0 वर flash. app.bin = 0x10000." --latest=false
+          gh release create firmware ColorCastMeter-firmware-full.bin ColorCastMeter-firmware-app.bin ColorCastMicroscopeCam-full.bin --title "ESP32 firmware (build ${{ github.run_number }})" --notes "full.bin = address 0x0 वर flash. app.bin = 0x10000." --latest=false

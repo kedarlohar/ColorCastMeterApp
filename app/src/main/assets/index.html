@@ -70,7 +70,7 @@ select{background:var(--card);color:var(--tx);border:1px solid var(--line);borde
  .infoBtn{display:flex}
  .grid{grid-template-columns:52px 1fr!important;gap:6px;min-height:0;flex:1;overflow:hidden}
  .modes{display:flex!important;flex-direction:column;gap:3px;overflow-y:auto;scrollbar-width:none}
- .modes button{justify-content:center;padding:0;height:calc((100vh - 84px)/12);min-height:18px;flex:0 0 auto;border-radius:8px;font-size:12px}
+ .modes button{justify-content:center;padding:0;height:calc((100vh - 90px)/13);min-height:18px;flex:0 0 auto;border-radius:8px;font-size:12px}
  .modes button span{display:none}.modes button i{width:auto;font-size:clamp(11px,4vh,16px)}
  .card{padding:8px;border-radius:12px}
  .main{gap:6px;min-height:0;overflow:hidden}
@@ -106,8 +106,22 @@ select{background:var(--card);color:var(--tx);border:1px solid var(--line);borde
 .vctl{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px}.vctl label{display:flex;flex-direction:column;gap:2px}
 .vchk{flex-direction:row!important;align-items:center;gap:6px!important}
 @media (max-height:540px){.vbox{padding:8px;gap:5px}.vctl{font-size:11px;grid-template-columns:repeat(4,1fr);gap:4px 8px}.vrow{padding:5px 8px}}
+
+/* ===== Microscope ===== */
+#mWrap{position:relative;height:min(64vh,620px);background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--line);touch-action:none}
+#mWrap img,#mWrap video,#mFrz{position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform-origin:center;user-select:none;-webkit-user-drag:none}
+#mGrid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:15px;text-align:center;padding:20px}
+#mOv{position:absolute;background:#0B0E13cc;border:1px solid #38BDF866;border-radius:12px;padding:8px 12px;min-width:170px;max-width:46%;backdrop-filter:blur(2px);cursor:pointer}
+#mOv[data-c="0"]{left:10px;top:10px}#mOv[data-c="1"]{right:10px;top:10px}#mOv[data-c="2"]{right:10px;bottom:10px}#mOv[data-c="3"]{left:10px;bottom:10px}
+.ovm{font-size:12px;color:var(--mut)}.ovv{font:700 clamp(26px,5vw,46px)/1.05 ui-monospace,monospace;color:#fff;font-variant-numeric:tabular-nums}
+.ovu{font-size:.45em;color:var(--mut);margin-left:6px}
+#ovTest button{margin-top:6px;padding:6px 10px}
+.modes button.micro{margin-top:6px;border-color:#7C5CFF88}.modes button.micro.on{background:#2A1F5A;border-color:#A78BFA}
+#mCtl select{padding:5px}
 @media print{body{background:#fff;color:#000}.app>*:not(#report){display:none!important}#report{display:block!important}}
 #report{display:none;font-family:serif;color:#000;padding:20px}
+#report img{max-width:48%;margin:4px;border:1px solid #999}
 #report table{border-collapse:collapse;width:100%}#report td,#report th{border:1px solid #999;padding:4px 6px;font-size:12px;text-align:left}
 </style>
 </head>
@@ -152,6 +166,31 @@ select{background:var(--card);color:var(--tx);border:1px solid var(--line);borde
         <button id="bLog">● Log</button>
         <button id="bVoice">🔊 Voice</button>
         <button id="bVset" title="Voice settings" style="flex:0 0 46px">⚙</button>
+      </div>
+    </div>
+
+    <div class="card hide" id="microCard">
+      <div id="mWrap">
+        <img id="mImg" alt="">
+        <video id="mVid" class="hide" autoplay playsinline muted></video>
+        <canvas id="mFrz" class="hide"></canvas>
+        <canvas id="mGrid"></canvas>
+        <div id="mMsg">Camera शोधत आहे…</div>
+        <div id="mOv" data-c="0">
+          <div class="ovm" id="ovMode">DC Voltage</div>
+          <div class="ovv"><span id="ovVal">--</span><span class="ovu" id="ovUnit"></span></div>
+          <div class="flags" id="ovFlags"></div>
+          <div id="ovTest" class="hide"><div id="ovTres" class="tres"></div><button id="ovTbtn">▶ Test</button></div>
+        </div>
+      </div>
+      <div class="sctl" id="mCtl">
+        <select id="mSrc"><option value="cam">ESP32-CAM</option><option value="url">IP camera URL</option><option value="dev">Tablet / USB camera</option></select>
+        <select id="mDev" class="hide"></select>
+        <button id="mZout">−</button><b id="mZt">1×</b><button id="mZin">+</button>
+        <button id="mFlip">⇋ Flip</button><button id="mRot">⟳ 180°</button><button id="mCross" class="on">✛ Grid</button>
+        <button id="mFreeze">⏸ Freeze</button><button id="mSnap">📷 Photo</button>
+        <span id="mLightBox">💡<input type="range" id="mLight" min="0" max="255" value="0" style="width:90px"></span>
+        <span class="tiny">Pinch/scroll = zoom · drag = move · reading box वर tap = कोपरा बदला</span>
       </div>
     </div>
 
@@ -263,8 +302,96 @@ function setMode(id){
   $('modeName').textContent=S.mode.n;$('unit').textContent=S.mode.u;resetStats();S.rel=null;$('bRel').classList.remove('on');
   $('tester').classList.toggle('hide',id!=='tester');$('bigCard').classList.toggle('hide',id==='tester'||id==='scope');$('scopeCard').classList.toggle('hide',id==='tester');
   $('scopeWrap').style.height=id==='scope'?'min(60vh,520px)':'300px';
-  send({cmd:'mode',m:id});resizeScope();
+  send({cmd:'mode',m:id});resizeScope();if(typeof applyLayout==='function')applyLayout();
 }
+
+
+/* ===== Microscope view (कोणत्याही mode सोबत चालतो) ===== */
+const CAM_IP='192.168.4.50';
+const MC={on:false,zoom:1,px:0,py:0,flip:false,rot:false,cross:true,frozen:false,stream:null,
+  src:(()=>{try{return localStorage.getItem('mSrc')||'cam'}catch(e){return'cam'}})(),
+  url:(()=>{try{return localStorage.getItem('mUrl')||''}catch(e){return''}})(), photos:[]};
+const mImg=$('mImg'),mVid=$('mVid'),mFrz=$('mFrz'),mGrid=$('mGrid'),mWrap=$('mWrap');
+{const b=document.createElement('button');b.className='micro';b.id='m_micro';b.innerHTML='<i>🔬</i><span>Microscope</span>';b.title='Microscope (सध्याचा mode चालूच राहतो)';b.onclick=()=>microToggle();nav.appendChild(b)}
+$('mSrc').value=MC.src;
+function applyLayout(){const id=S.mode.id,m=MC.on;
+  $('microCard').classList.toggle('hide',!m);
+  $('tester').classList.toggle('hide',m||id!=='tester');
+  $('bigCard').classList.toggle('hide',m||id==='tester'||id==='scope');
+  $('scopeCard').classList.toggle('hide',m||id==='tester');
+  $('ovTest').classList.toggle('hide',!(m&&id==='tester'));
+  $('m_micro').classList.toggle('on',m);document.body.classList.toggle('micro',m);
+  updOverlay();if(m)drawGrid();else resizeScope()}
+function microToggle(on){MC.on=on===undefined?!MC.on:on;if(MC.on)microStart();else microStop();applyLayout()}
+function camUrl(){return MC.src==='cam'?`http://${CAM_IP}:81/stream`:MC.url}
+function mMedia(){return MC.src==='dev'?mVid:mImg}
+async function microStart(){microStop(true);$('mMsg').textContent='Camera शोधत आहे…';$('mMsg').classList.remove('hide');
+  $('mDev').classList.toggle('hide',MC.src!=='dev');$('mLightBox').classList.toggle('hide',MC.src!=='cam');
+  if(MC.src==='dev'){mImg.classList.add('hide');mVid.classList.remove('hide');
+    try{const want=$('mDev').value;
+      MC.stream=await navigator.mediaDevices.getUserMedia({video:want?{deviceId:{exact:want},width:{ideal:1920}}:{facingMode:'environment',width:{ideal:1920}},audio:false});
+      mVid.srcObject=MC.stream;$('mMsg').classList.add('hide');
+      const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+      $('mDev').innerHTML=devs.map((d,i)=>`<option value="${d.deviceId}">${d.label||'Camera '+(i+1)}</option>`).join('');
+      const cur=MC.stream.getVideoTracks()[0].getSettings().deviceId;if(cur)$('mDev').value=cur;
+    }catch(e){$('mMsg').textContent='Camera उघडला नाही: '+e.message+'\n(App ला camera परवानगी द्या)'}
+  }else{mVid.classList.add('hide');mImg.classList.remove('hide');
+    let u=camUrl();if(!u){u=prompt('Camera stream URL (उदा. http://192.168.4.60:8080/video):','http://');if(!u||u==='http://'){$('mMsg').textContent='URL दिला नाही';return}MC.url=u;try{localStorage.setItem('mUrl',u)}catch(e){}}
+    mImg.crossOrigin='anonymous';
+    mImg.onload=()=>{$('mMsg').classList.add('hide');mTransform()};
+    mImg.onerror=()=>{if(!MC.on)return;$('mMsg').textContent=MC.src==='cam'?'ESP32-CAM सापडला नाही ('+CAM_IP+'). Camera चालू आहे आणि ColorCast-Meter WiFi ला जोडला आहे का ते बघा — पुन्हा प्रयत्न…':'Stream मिळाला नाही — पुन्हा प्रयत्न…';
+      $('mMsg').classList.remove('hide');setTimeout(()=>{if(MC.on&&MC.src!=='dev'&&!MC.frozen)mImg.src=camUrl()+(camUrl().includes('?')?'&':'?')+'t='+Date.now()},3000)};
+    mImg.src=u+(u.includes('?')?'&':'?')+'t='+Date.now()}
+  mTransform()}
+function microStop(keep){mImg.removeAttribute('src');if(MC.stream){MC.stream.getTracks().forEach(t=>t.stop());MC.stream=null}mVid.srcObject=null;
+  MC.frozen=false;mFrz.classList.add('hide');$('mFreeze').classList.remove('on');$('mFreeze').textContent='⏸ Freeze'}
+function mTransform(){const t=`translate(-50%,-50%) translate(${MC.px}px,${MC.py}px) scale(${MC.zoom}) ${MC.flip?'scaleX(-1)':''} ${MC.rot?'rotate(180deg)':''}`;
+  [mImg,mVid,mFrz].forEach(e=>e.style.transform=t);$('mZt').textContent=(Math.round(MC.zoom*10)/10)+'×'}
+function drawGrid(){const r=mWrap.getBoundingClientRect(),dpr=devicePixelRatio||1;mGrid.width=r.width*dpr;mGrid.height=r.height*dpr;
+  const g=mGrid.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,r.width,r.height);if(!MC.cross)return;
+  const cx=r.width/2,cy=r.height/2;g.strokeStyle='#38BDF8aa';g.lineWidth=1;g.beginPath();g.moveTo(cx,0);g.lineTo(cx,r.height);g.moveTo(0,cy);g.lineTo(r.width,cy);g.stroke();
+  g.beginPath();g.arc(cx,cy,30,0,7);g.stroke();for(let i=-10;i<=10;i++){if(!i)continue;const L=i%5?5:10;g.beginPath();g.moveTo(cx+i*20,cy-L);g.lineTo(cx+i*20,cy+L);g.moveTo(cx-L,cy+i*20);g.lineTo(cx+L,cy+i*20);g.stroke()}}
+addEventListener('resize',()=>{if(MC.on)drawGrid()});
+function updOverlay(){if(!MC.on)return;$('ovMode').textContent=S.mode.n+(S.hold?' · HOLD':'');
+  if(S.mode.id==='tester'){$('ovVal').textContent='';$('ovUnit').textContent='';$('ovTres').innerHTML=$('tRes').innerHTML}
+  else if(S.mode.id==='scope'){$('ovVal').textContent=($('sread').textContent.split('   ')[0]||'--').replace('Vpp ','');$('ovUnit').textContent='Vpp'}
+  else{$('ovVal').textContent=$('val').textContent;$('ovUnit').textContent=$('unit').textContent}
+  $('ovFlags').innerHTML=$('flags').innerHTML}
+$('mOv').onclick=e=>{if(e.target.tagName==='BUTTON')return;const o=$('mOv');o.dataset.c=(+o.dataset.c+1)%4};
+$('ovTbtn').onclick=()=>$('bTest').click();
+$('mSrc').onchange=e=>{MC.src=e.target.value;if(MC.src==='url'){const u=prompt('Camera stream URL:',MC.url||'http://');if(u){MC.url=u}}try{localStorage.setItem('mSrc',MC.src);localStorage.setItem('mUrl',MC.url)}catch(e){}if(MC.on)microStart()};
+$('mDev').onchange=()=>{if(MC.on)microStart()};
+const zoomBy=f=>{MC.zoom=Math.max(1,Math.min(8,MC.zoom*f));if(MC.zoom===1){MC.px=0;MC.py=0}mTransform()};
+$('mZin').onclick=()=>zoomBy(1.25);$('mZout').onclick=()=>zoomBy(0.8);
+$('mFlip').onclick=()=>{MC.flip=!MC.flip;$('mFlip').classList.toggle('on',MC.flip);mTransform()};
+$('mRot').onclick=()=>{MC.rot=!MC.rot;$('mRot').classList.toggle('on',MC.rot);mTransform()};
+$('mCross').onclick=()=>{MC.cross=!MC.cross;$('mCross').classList.toggle('on',MC.cross);drawGrid()};
+function frameCanvas(){const el=mMedia();const w=el===mVid?mVid.videoWidth:mImg.naturalWidth,h=el===mVid?mVid.videoHeight:mImg.naturalHeight;
+  if(!w)return null;const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  g.translate(w/2,h/2);if(MC.rot)g.rotate(Math.PI);if(MC.flip)g.scale(-1,1);g.drawImage(el,-w/2,-h/2,w,h);return c}
+$('mFreeze').onclick=()=>{if(MC.frozen){MC.frozen=false;mFrz.classList.add('hide');$('mFreeze').classList.remove('on');$('mFreeze').textContent='⏸ Freeze';return}
+  const el=mMedia(),w=el===mVid?mVid.videoWidth:mImg.naturalWidth,h=el===mVid?mVid.videoHeight:mImg.naturalHeight;if(!w)return;
+  mFrz.width=w;mFrz.height=h;mFrz.getContext('2d').drawImage(el,0,0,w,h);mFrz.style.width=el.getBoundingClientRect().width/MC.zoom+'px';
+  MC.frozen=true;mFrz.classList.remove('hide');$('mFreeze').classList.add('on');$('mFreeze').textContent='▶ Live';mTransform()};
+$('mSnap').onclick=()=>{const c=frameCanvas();if(!c){alert('Camera image नाही');return}const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);
+  const bh=Math.max(40,c.height*0.08);g.fillStyle='#0B0E13dd';g.fillRect(0,c.height-bh,c.width,bh);g.fillStyle='#fff';g.font=`bold ${bh*0.45}px sans-serif`;g.textBaseline='middle';
+  const rd=S.mode.id==='tester'?$('tRes').innerText.replace(/\n/g,' · '):`${S.mode.n}: ${$('val').textContent} ${$('unit').textContent}`;
+  g.fillText(rd,bh*0.3,c.height-bh/2);g.textAlign='right';g.font=`${bh*0.32}px sans-serif`;g.fillStyle='#9AA4B2';g.fillText('ColorCast · '+new Date().toLocaleString(),c.width-bh*0.3,c.height-bh/2);
+  let url;try{url=c.toDataURL('image/jpeg',0.9)}catch(e){alert('Photo save झाला नाही: camera stream ला CORS header नाही. (ColorCast ESP32-CAM firmware मध्ये हे आहे.)');return}
+  const fn=`microscope_${Date.now()}.jpg`;
+  if(NATIVE&&NATIVE.saveImage)NATIVE.saveImage(fn,url.split(',')[1]);else{const a=document.createElement('a');a.href=url;a.download=fn;a.click()}
+  MC.photos.push({t:new Date().toLocaleTimeString([], {hour12:false}),url,rd});if(MC.photos.length>8)MC.photos.shift();
+  S.log.push({t:new Date().toLocaleTimeString([], {hour12:false}),mode:'Microscope',r:'📷 '+rd,raw:''});drawLog()};
+$('mLight').oninput=e=>{fetch(`http://${CAM_IP}/led?v=${e.target.value}`,{mode:'no-cors'}).catch(()=>{})};
+// pinch / scroll zoom + drag pan
+{const P=new Map();let p0=null,d0=null;
+ mWrap.addEventListener('wheel',e=>{e.preventDefault();zoomBy(e.deltaY<0?1.15:0.87)},{passive:false});
+ mWrap.addEventListener('pointerdown',e=>{if(e.target.closest('#mOv'))return;mWrap.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(P.size===1)d0={x:e.clientX,y:e.clientY,px:MC.px,py:MC.py};if(P.size===2){const[a,b]=[...P.values()];p0={d:Math.hypot(a.x-b.x,a.y-b.y),z:MC.zoom};d0=null}});
+ mWrap.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(P.size===2&&p0){const[a,b]=[...P.values()];MC.zoom=Math.max(1,Math.min(8,p0.z*Math.hypot(a.x-b.x,a.y-b.y)/p0.d));mTransform()}
+   else if(d0&&MC.zoom>1){MC.px=d0.px+e.clientX-d0.x;MC.py=d0.py+e.clientY-d0.y;mTransform()}});
+ const up=e=>{P.delete(e.pointerId);if(P.size<2)p0=null;if(!P.size)d0=null};mWrap.addEventListener('pointerup',up);mWrap.addEventListener('pointercancel',up)}
 
 /* ---- stats ---- */
 function resetStats(){S.min=Infinity;S.max=-Infinity;S.sum=0;S.n=0;showStats()}
@@ -292,6 +419,7 @@ function onReading(m){
   const now=Date.now();
   if(S.logging&&now-S.lastLog>1000){S.lastLog=now;addLog()}
   if(S.voice&&now-S.lastSpeak>VS.gap*1000){S.lastSpeak=now;speak()}
+  if(MC.on)updOverlay();
 }
 function addLog(){const t=new Date().toLocaleTimeString([], {hour12:false});const r=S.ol?'OL':si(S.v,S.mode.u,S.mode.d).join(' ');
   S.log.push({t,mode:S.mode.n,r,raw:S.ol?'':S.v});drawLog()}
@@ -366,7 +494,7 @@ function onTester(r){
   svg.innerHTML=(sym[r.kind]?sym[r.kind]+lab:null)||`<text x="150" y="68" fill="${bad?'#F87171':'#9AA4B2'}" font-size="22" text-anchor="middle">${bad?'✕':'?'}</text>`;
   const names={npn:'NPN transistor',pnp:'PNP transistor',diode:'Diode',res:'Resistor',cap:'Capacitor',nmos:'N-MOSFET',pmos:'P-MOSFET',short:'Short – component खराब',none:'काहीच सापडले नाही / Open',bad:'Faulty'};
   $('tRes').innerHTML=`<b style="color:${bad?'var(--bad)':'var(--ok)'}">${names[r.kind]||r.kind}</b><br>${pinTxt}<br>${r.txt||''}`;
-  S.log.push({t:new Date().toLocaleTimeString([], {hour12:false}),mode:'Tester',r:(names[r.kind]||r.kind)+' '+(r.txt||''),raw:''});drawLog();
+  if(MC.on)setTimeout(updOverlay,0);S.log.push({t:new Date().toLocaleTimeString([], {hour12:false}),mode:'Tester',r:(names[r.kind]||r.kind)+' '+(r.txt||''),raw:''});drawLog();
 }
 $('bTest').onclick=()=>{$('tRes').textContent='Testing…';send({cmd:'test'});if(S.demo)setTimeout(()=>onTester(demoTester()),700)};
 
@@ -401,7 +529,7 @@ function drawScope(){
     const dt=(SC.c2-SC.c1)*span;txt+=`\nΔt ${fmtT(Math.abs(dt))}   1/Δt ${si(1/Math.abs(dt),'Hz').join(' ')}`}
   $('sread').textContent=txt;
 }
-function onScope(m){if(!SC.run)return;SC.data=m.d;SC.dt=(m.dt||20)*1e-6;drawScope()}
+function onScope(m){if(!SC.run)return;SC.data=m.d;SC.dt=(m.dt||20)*1e-6;drawScope();if(MC.on)updOverlay()}
 function sendRate(){send({cmd:'scope',dt:Math.max(20,Math.min(5000,Math.round(TDIV[SC.ti]*10/450*1e6)))})}
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{SC.ti=Math.max(0,Math.min(TDIV.length-1,SC.ti+ +b.dataset.t));drawScope();sendRate()});
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SC.vi=Math.max(0,Math.min(VDIV.length-1,SC.vi+ +b.dataset.v));drawScope()});
@@ -451,6 +579,7 @@ $('bCsv').onclick=()=>{const csv='Time,Mode,Reading,Value\n'+S.log.map(l=>`${l.t
 $('bPdf').onclick=()=>{const cust=prompt('Customer / device नाव (repair report):','')||'-';
   $('report').innerHTML=`<h2>ColorCast – Repair Test Report</h2><p>ColorCast Creative Printing &amp; Customization Studio, Kolhapur<br>Date: ${new Date().toLocaleString()}<br>Device / customer: ${cust.replace(/</g,'&lt;')}</p>
   <table><tr><th>Time</th><th>Test</th><th>Result</th></tr>${S.log.map(l=>`<tr><td>${l.t}</td><td>${l.mode}</td><td>${l.r}</td></tr>`).join('')||'<tr><td colspan=3>No readings logged</td></tr>'}</table>
+  ${MC.photos.length?'<h3>Microscope photos</h3>'+MC.photos.map(p=>`<img src="${p.url}" alt="">`).join(''):''}
   <p style="margin-top:30px">Checked by: ____________________</p>`;setTimeout(()=>{NATIVE&&NATIVE.printPage?NATIVE.printPage():print()},100)};
 $('fsBtn').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
 $('demoBtn').onclick=()=>setDemo(!S.demo);

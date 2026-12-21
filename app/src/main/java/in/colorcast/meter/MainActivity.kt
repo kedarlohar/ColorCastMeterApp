@@ -18,6 +18,9 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.View
 import android.view.WindowManager
+import android.Manifest
+import android.content.pm.PackageManager
+import android.webkit.PermissionRequest
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -31,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var lastBack = 0L
+    private var pendingCam: PermissionRequest? = null
     @Volatile private var ttsReady = false
     @Volatile private var vName = ""
     @Volatile private var vRate = 1f
@@ -67,7 +71,19 @@ class MainActivity : Activity() {
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
         web.webViewClient = WebViewClient()
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = object : WebChromeClient() {
+            // Microscope: tablet / USB camera साठी परवानगी
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(request.resources)
+                    } else {
+                        pendingCam = request
+                        requestPermissions(arrayOf(Manifest.permission.CAMERA), 41)
+                    }
+                }
+            }
+        }
         web.addJavascriptInterface(Bridge(), "MeterApp")
         WebView.setWebContentsDebuggingEnabled(true)
         web.loadUrl("file:///android_asset/index.html")
@@ -78,6 +94,14 @@ class MainActivity : Activity() {
 
         MeterService.start(this)
         askOnce()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 41) {
+            val r = pendingCam; pendingCam = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) r?.grant(r.resources) else r?.deny()
+        }
     }
 
     override fun onResume() {
@@ -191,6 +215,29 @@ class MainActivity : Activity() {
             val pm = getSystemService(PrintManager::class.java)
             pm.print("ColorCast_Report", web.createPrintDocumentAdapter("ColorCast_Report"),
                 PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+        }
+
+        /** Microscope photo (JPEG base64) → Pictures/ColorCastMeter */
+        @JavascriptInterface
+        fun saveImage(name: String, b64: String) {
+            val ok = runCatching {
+                val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val v = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/ColorCastMeter")
+                    }
+                    val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
+                    contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                } else {
+                    File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), name).writeBytes(bytes)
+                }
+            }.isSuccess
+            runOnUiThread {
+                Toast.makeText(this@MainActivity,
+                    if (ok) "Photo saved: Pictures/ColorCastMeter" else "Photo save failed", Toast.LENGTH_SHORT).show()
+            }
         }
 
         @JavascriptInterface

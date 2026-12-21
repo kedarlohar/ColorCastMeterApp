@@ -52,3 +52,9 @@ ADS1115 चे channels: A0 = divider (DIVA), A1 = Ω node, A2 = battery/2, A3 =
 ## Dashboard बदलला तर
 
 `python3 tools/make_index_h.py` चालवा. GitHub वर push केल्यावर हे काम CI पण करते.
+
+## Microscope camera (ESP32-CAM)
+
+`ColorCastMicroscopeCam/ColorCastMicroscopeCam.ino` AI-Thinker ESP32-CAM वर upload करा. Board: **AI Thinker ESP32-CAM**. Upload करताना IO0 GND ला जोडा, नंतर काढा.
+ESP32-CAM स्वतःहून meter च्या WiFi ला जोडतो (IP 192.168.4.50). Dashboard मध्ये 🔬 Microscope दाबलं की live view दिसतो.
+OV2640 चा मूळ lens काढून projector lens मागे sensor ठेवा. Flash LED चा प्रकाश dashboard मधल्या 💡 slider ने कमी-जास्त करता येतो.
